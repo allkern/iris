@@ -638,7 +638,7 @@ bool init(Instance* iris) {
     speed::load_flash(iris->ps2->speed, iris->settings.paths.flash_path.c_str());
     speed::load_hdd(iris->ps2->speed, iris->settings.paths.hdd_path.c_str());
     speed::load_hdd_id(iris->ps2->speed, iris->paths.hdd_id_path.c_str());
-    speed::set_mac_address(iris->ps2->speed, iris->settings.network.mac_address);
+    speed::set_mac_address(iris->ps2->speed, iris->settings.network.mac_address.data());
 
     slirp::start(iris->ps2->speed->smap, iris->settings.network.slirp, &iris->log.slirp);
 

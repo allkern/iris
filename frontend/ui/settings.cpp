@@ -556,17 +556,15 @@ static void mg_key_input(Instance* iris, const char* label, const char* id, std:
     PopID();
 }
 
-void show_system_settings(Instance* iris) {
+static void show_system_settings(Instance* iris, Settings& draft) {
     using namespace ImGui;
 
     Text("Model");
 
-    if (BeginCombo("##combo", system_names[iris->settings.system.model])) {
+    if (BeginCombo("##combo", system_names[draft.system.model])) {
         for (int i = 0; i < IM_ARRAYSIZE(system_names); i++) {
-            if (imgui::Selectable(system_names[i], i == iris->settings.system.model)) {
-                iris->settings.system.model = i;
-
-                ps2::set_system(iris->ps2, i);
+            if (imgui::Selectable(system_names[i], i == draft.system.model)) {
+                draft.system.model = i;
             }
         }
 
@@ -576,7 +574,7 @@ void show_system_settings(Instance* iris) {
     if (BeginTable("##specs-table", 2, ImGuiTableFlags_SizingFixedSame)) {
         TableNextRow();
 
-        if (iris->settings.system.model == 0) {
+        if (draft.system.model == 0) {
             TableSetColumnIndex(0);
             TextDisabled("Detected system");
             TableSetColumnIndex(1);
@@ -618,19 +616,17 @@ void show_system_settings(Instance* iris) {
         gs::VIDEO_MODE_PAL
     };
 
-    if (BeginCombo("##videomode", video_mode_names[iris->settings.system.video_mode])) {
+    if (BeginCombo("##videomode", video_mode_names[draft.system.video_mode])) {
         for (int mode : video_mode_order) {
-            if (imgui::Selectable(video_mode_names[mode], iris->settings.system.video_mode == mode)) {
-                iris->settings.system.video_mode = mode;
-
-                gs::set_forced_video_mode(iris->ps2->gs, mode);
+            if (imgui::Selectable(video_mode_names[mode], draft.system.video_mode == mode)) {
+                draft.system.video_mode = mode;
             }
         }
 
         EndCombo();
     }
 
-    if (iris->settings.system.video_mode == gs::VIDEO_MODE_AUTO) {
+    if (draft.system.video_mode == gs::VIDEO_MODE_AUTO) {
         if (BeginTable("##mode-table", 2, ImGuiTableFlags_SizingFixedSame)) {
             TableNextRow();
 
@@ -647,30 +643,28 @@ void show_system_settings(Instance* iris) {
 
     char buf[16];
 
-    snprintf(buf, 16, "%dx", iris->settings.system.timescale);
+    snprintf(buf, 16, "%dx", draft.system.timescale);
 
     if (BeginCombo("##timescale", buf)) {
         for (int i = 0; i < 9; i++) {
             char buf[16]; snprintf(buf, 16, "%dx", 1 << i);
 
-            if (imgui::Selectable(buf, iris->settings.system.timescale == (1 << i))) {
-                iris->settings.system.timescale = (1 << i);
-
-                ps2::set_timescale(iris->ps2, iris->settings.system.timescale);
+            if (imgui::Selectable(buf, draft.system.timescale == (1 << i))) {
+                draft.system.timescale = (1 << i);
             }
         }
 
         EndCombo();
     }
 
-    auto print_freq = [iris](const char* label, double freq) {
+    auto print_freq = [&draft](const char* label, double freq) {
         TableNextRow();
 
         TableSetColumnIndex(0);
         TextDisabled("%s", label);
         TableSetColumnIndex(1);
 
-        double f = freq / (double)iris->settings.system.timescale;
+        double f = freq / (double)draft.system.timescale;
 
         if (f <= 1.0) {
             Text("%.3f KHz", f * 1000.0);
@@ -692,19 +686,18 @@ void show_system_settings(Instance* iris) {
 
     PushStyleVarY(ImGuiStyleVar_FramePadding, 2.0F);
 
-    if (Checkbox("Enable networking", &iris->settings.network.slirp.enabled))
-        slirp::restart(iris->ps2->speed->smap, iris->settings.network.slirp, &iris->log.slirp);
+    Checkbox("Enable networking", &draft.network.slirp.enabled);
 
     PopStyleVar();
 
     SameLine();
     TextDisabled("%s", slirp::running() ? "(running)" : "(stopped)");
 
-    BeginDisabled(!iris->settings.network.slirp.enabled);
+    BeginDisabled(!draft.network.slirp.enabled);
 
     Spacing();
 
-    slirp::Validation validation = slirp::validate(iris->settings.network.slirp);
+    slirp::Validation validation = slirp::validate(draft.network.slirp);
 
     auto ip_input = [&](const char* label, const char* id, std::string& value, int field) {
         TableNextRow();
@@ -743,8 +736,8 @@ void show_system_settings(Instance* iris) {
 
         if (!mac_editing) {
             snprintf(mac_address, sizeof(mac_address), "%02X:%02X:%02X:%02X:%02X:%02X",
-                     iris->settings.network.mac_address[0], iris->settings.network.mac_address[1], iris->settings.network.mac_address[2],
-                     iris->settings.network.mac_address[3], iris->settings.network.mac_address[4], iris->settings.network.mac_address[5]);
+                     draft.network.mac_address[0], draft.network.mac_address[1], draft.network.mac_address[2],
+                     draft.network.mac_address[3], draft.network.mac_address[4], draft.network.mac_address[5]);
         }
 
         TableSetColumnIndex(1);
@@ -754,10 +747,8 @@ void show_system_settings(Instance* iris) {
 
         if (InputTextWithHint("##macaddress", "00:00:00:00:00:00", mac_address, IM_ARRAYSIZE(mac_address), ImGuiInputTextFlags_CallbackEdit, mac_address_callback)) {
             sscanf(mac_address, "%02hhX:%02hhX:%02hhX:%02hhX:%02hhX:%02hhX",
-                   &iris->settings.network.mac_address[0], &iris->settings.network.mac_address[1], &iris->settings.network.mac_address[2],
-                   &iris->settings.network.mac_address[3], &iris->settings.network.mac_address[4], &iris->settings.network.mac_address[5]);
-
-            ps2::set_mac_address(iris->ps2, iris->settings.network.mac_address);
+                   &draft.network.mac_address[0], &draft.network.mac_address[1], &draft.network.mac_address[2],
+                   &draft.network.mac_address[3], &draft.network.mac_address[4], &draft.network.mac_address[5]);
         }
 
         mac_editing = IsItemActive();
@@ -772,19 +763,17 @@ void show_system_settings(Instance* iris) {
             std::uniform_int_distribution<int> byte(0, 255);
 
             for (int i = 0; i < 6; i++)
-                iris->settings.network.mac_address[i] = (uint8_t)byte(rng);
+                draft.network.mac_address[i] = (uint8_t)byte(rng);
 
             // Locally administered, unicast
-            iris->settings.network.mac_address[0] = (iris->settings.network.mac_address[0] & 0xFC) | 0x02;
-
-            ps2::set_mac_address(iris->ps2, iris->settings.network.mac_address);
+            draft.network.mac_address[0] = (draft.network.mac_address[0] & 0xFC) | 0x02;
         }
 
-        ip_input("Network",    "##network", iris->settings.network.slirp.network, slirp::FIELD_NETWORK);
-        ip_input("Netmask",    "##netmask", iris->settings.network.slirp.netmask, slirp::FIELD_NETMASK);
-        ip_input("Gateway",    "##gateway", iris->settings.network.slirp.gateway, slirp::FIELD_GATEWAY);
-        ip_input("DHCP start", "##dhcp_start", iris->settings.network.slirp.dhcp_start, slirp::FIELD_DHCP_START);
-        ip_input("DNS server", "##nameserver", iris->settings.network.slirp.nameserver, slirp::FIELD_NAMESERVER);
+        ip_input("Network",    "##network", draft.network.slirp.network, slirp::FIELD_NETWORK);
+        ip_input("Netmask",    "##netmask", draft.network.slirp.netmask, slirp::FIELD_NETMASK);
+        ip_input("Gateway",    "##gateway", draft.network.slirp.gateway, slirp::FIELD_GATEWAY);
+        ip_input("DHCP start", "##dhcp_start", draft.network.slirp.dhcp_start, slirp::FIELD_DHCP_START);
+        ip_input("DNS server", "##nameserver", draft.network.slirp.nameserver, slirp::FIELD_NAMESERVER);
 
         EndTable();
     }
@@ -795,51 +784,38 @@ void show_system_settings(Instance* iris) {
         Spacing();
     }
 
-    BeginDisabled(validation.fields != 0);
-
-    if (Button("Apply##slirp")) {
-        slirp::restart(iris->ps2->speed->smap, iris->settings.network.slirp, &iris->log.slirp);
-    } SameLine();
-
-    EndDisabled();
-
     if (Button("Restore defaults##slirp")) {
-        iris->settings.network.slirp.network    = "10.0.2.0";
-        iris->settings.network.slirp.netmask    = "255.255.255.0";
-        iris->settings.network.slirp.gateway    = "10.0.2.2";
-        iris->settings.network.slirp.dhcp_start = "10.0.2.15";
-        iris->settings.network.slirp.nameserver = "10.0.2.3";
+        bool enabled = draft.network.slirp.enabled;
 
-        slirp::restart(iris->ps2->speed->smap, iris->settings.network.slirp, &iris->log.slirp);
+        draft.network.slirp = slirp::Config();
+        draft.network.slirp.enabled = enabled;
     }
-    
+
     EndDisabled();
 
     imgui::section(iris, "Logging");
 
     PushStyleVarY(ImGuiStyleVar_FramePadding, 2.0F);
-    Checkbox("Log to system console", &iris->settings.logging.to_console);
+    Checkbox("Log to system console", &draft.logging.to_console);
 
-    if (Checkbox("Log to file", &iris->settings.logging.to_file))
-        log_apply_settings(iris);
+    Checkbox("Log to file", &draft.logging.to_file);
 
     PopStyleVar();
 
-    BeginDisabled(!iris->settings.logging.to_file);
+    BeginDisabled(!draft.logging.to_file);
 
     Text("Log file");
 
     SetNextItemWidth(400.0);
 
-    if (InputText("##logpath", &iris->settings.logging.path, ImGuiInputTextFlags_EnterReturnsTrue))
-        log_apply_settings(iris);
+    InputText("##logpath", &draft.logging.path);
 
     SameLine();
 
     if (Button(ICON_MS_MORE_HORIZ "##logpath")) {
         audio::mute(iris);
 
-        auto f = pfd::save_file("Select log file", iris->settings.logging.path, {
+        auto f = pfd::save_file("Select log file", draft.logging.path, {
             "Log files (*.log)", "*.log",
             "All Files (*.*)", "*"
         });
@@ -849,9 +825,7 @@ void show_system_settings(Instance* iris) {
         audio::unmute(iris);
 
         if (!f.result().empty()) {
-            iris->settings.logging.path = f.result();
-
-            log_apply_settings(iris);
+            draft.logging.path = f.result();
         }
     }
 
@@ -860,28 +834,26 @@ void show_system_settings(Instance* iris) {
     imgui::section(iris, "Misc.");
 
     PushStyleVarY(ImGuiStyleVar_FramePadding, 2.0F);
-    Checkbox("Start games automatically", &iris->settings.system.autostart);
-    Checkbox("Skip FMVs", &iris->settings.system.skip_fmv);
-    Checkbox("Keep arcade files extracted from archives", &iris->settings.arcade.cache_files);
+    Checkbox("Start games automatically", &draft.system.autostart);
+    Checkbox("Skip FMVs", &draft.system.skip_fmv);
+    Checkbox("Keep arcade files extracted from archives", &draft.arcade.cache_files);
     SetItemTooltip("Loads archived arcade games faster, at the cost of keeping a second copy of their files");
-    Checkbox("Fastboot System 246/256 games", &iris->settings.arcade.dongle_boot);
+    Checkbox("Fastboot System 246/256 games", &draft.arcade.dongle_boot);
     SetItemTooltip("Runs the game's boot program straight off the dongle instead of booting it through the board BIOS");
-    Checkbox("Pipeline frames", &iris->settings.system.frame_pipelining);
+    Checkbox("Pipeline frames", &draft.system.frame_pipelining);
 
-    if (Checkbox("Emulate EE MMU", &iris->settings.system.emulate_mmu)) {
-        ee::set_mmu(iris->ps2->ee, iris->settings.system.emulate_mmu);
-    }
+    Checkbox("Emulate EE MMU", &draft.system.emulate_mmu);
 
     SetItemTooltip("Required for Linux and PSBBN!");
 
     imgui::section(iris, "Patches");
 
-    Checkbox("Enable patches", &iris->settings.system.enable_patches);
+    Checkbox("Enable patches", &draft.system.enable_patches);
     SetItemTooltip("Applies built-in fixes for games that need them to run. Takes effect the next time a game boots");
 
-    BeginDisabled(!iris->settings.system.enable_patches);
+    BeginDisabled(!draft.system.enable_patches);
 
-    Checkbox("Apply patches when inserting discs", &iris->settings.system.apply_patches_on_insert);
+    Checkbox("Apply patches when inserting discs", &draft.system.apply_patches_on_insert);
     SetItemTooltip("Switches to the patches for a disc as soon as it is inserted, instead of waiting for the next reset");
 
     EndDisabled();
@@ -890,9 +862,9 @@ void show_system_settings(Instance* iris) {
 
     PushStyleVarY(ImGuiStyleVar_FramePadding, 2.0F);
 
-    if (Checkbox(" Enable modchip", &iris->settings.modchip.enabled)) {
-        settings::apply_modchip(iris);
-    } SameLine();
+    Checkbox(" Enable modchip", &draft.modchip.enabled);
+
+    SameLine();
 
     SeparatorEx(ImGuiSeparatorFlags_Vertical);
 
@@ -913,15 +885,9 @@ void show_system_settings(Instance* iris) {
 
     Spacing();
 
-    BeginDisabled(!iris->settings.modchip.enabled);
+    BeginDisabled(!draft.modchip.enabled);
 
-    mg_key_input(iris, "Flash image", "##modchip_flash", iris->settings.modchip.flash_path);
-
-    Spacing();
-
-    if (Button("Apply##modchip")) {
-        settings::apply_modchip(iris);
-    }
+    mg_key_input(iris, "Flash image", "##modchip_flash", draft.modchip.flash_path);
 
     EndDisabled();
 
@@ -929,15 +895,9 @@ void show_system_settings(Instance* iris) {
 
     Text("System 246/256 (SW1)");
 
-    bool dip_changed = false;
-
-    dip_changed |= Checkbox("RGB level 0.7Vp-p", &iris->settings.arcade.rgb_level);
-    dip_changed |= Checkbox("31kHz output", &iris->settings.arcade.monitor_frequency);
-    dip_changed |= Checkbox("Separate sync", &iris->settings.arcade.video_sync);
-
-    if (dip_changed) {
-        settings::apply_arcade_dip_switches(iris);
-    }
+    Checkbox("RGB level 0.7Vp-p", &draft.arcade.rgb_level);
+    Checkbox("31kHz output", &draft.arcade.monitor_frequency);
+    Checkbox("Separate sync", &draft.arcade.video_sync);
 
     PopStyleVar();
 }
@@ -2353,7 +2313,275 @@ bool SettingsWindow::paths_dirty() const {
 void SettingsWindow::on_open() {
     sync_paths();
 
+    base = iris->settings;
+    draft = iris->settings;
+
     reset_prompt.deferred = false;
+}
+
+static constexpr float FOOTER_BUTTON_MIN_WIDTH = 90.0F;
+
+template <typename T>
+static void sync_field(const T& live, T& base, T& draft) {
+    if (live == base) return;
+
+    if (draft == base) {
+        draft = live;
+    }
+
+    base = live;
+}
+
+template <typename T>
+static void commit_field(T& live, T& base, const T& draft) {
+    if (draft == base) return;
+
+    live = draft;
+    base = draft;
+}
+
+template <typename F>
+static void for_each_draft_field(Settings& live, Settings& base, Settings& draft, F&& f) {
+    f(live.system.model, base.system.model, draft.system.model);
+    f(live.system.video_mode, base.system.video_mode, draft.system.video_mode);
+    f(live.system.timescale, base.system.timescale, draft.system.timescale);
+    f(live.system.autostart, base.system.autostart, draft.system.autostart);
+    f(live.system.skip_fmv, base.system.skip_fmv, draft.system.skip_fmv);
+    f(live.system.frame_pipelining, base.system.frame_pipelining, draft.system.frame_pipelining);
+    f(live.system.emulate_mmu, base.system.emulate_mmu, draft.system.emulate_mmu);
+    f(live.system.enable_patches, base.system.enable_patches, draft.system.enable_patches);
+    f(live.system.apply_patches_on_insert, base.system.apply_patches_on_insert, draft.system.apply_patches_on_insert);
+
+    f(live.network.mac_address, base.network.mac_address, draft.network.mac_address);
+    f(live.network.slirp, base.network.slirp, draft.network.slirp);
+
+    f(live.logging.to_console, base.logging.to_console, draft.logging.to_console);
+    f(live.logging.to_file, base.logging.to_file, draft.logging.to_file);
+    f(live.logging.path, base.logging.path, draft.logging.path);
+
+    f(live.arcade.cache_files, base.arcade.cache_files, draft.arcade.cache_files);
+    f(live.arcade.dongle_boot, base.arcade.dongle_boot, draft.arcade.dongle_boot);
+    f(live.arcade.rgb_level, base.arcade.rgb_level, draft.arcade.rgb_level);
+    f(live.arcade.monitor_frequency, base.arcade.monitor_frequency, draft.arcade.monitor_frequency);
+    f(live.arcade.video_sync, base.arcade.video_sync, draft.arcade.video_sync);
+
+    f(live.modchip.enabled, base.modchip.enabled, draft.modchip.enabled);
+    f(live.modchip.flash_path, base.modchip.flash_path, draft.modchip.flash_path);
+}
+
+static void apply_system_changes(Instance* iris, const Settings& previous) {
+    const Settings& current = iris->settings;
+
+    if (current.system.model != previous.system.model) {
+        ps2::set_system(iris->ps2, current.system.model);
+    }
+
+    if (current.system.video_mode != previous.system.video_mode) {
+        gs::set_forced_video_mode(iris->ps2->gs, current.system.video_mode);
+    }
+
+    if (current.system.timescale != previous.system.timescale) {
+        ps2::set_timescale(iris->ps2, current.system.timescale);
+    }
+
+    if (current.system.emulate_mmu != previous.system.emulate_mmu) {
+        ee::set_mmu(iris->ps2->ee, current.system.emulate_mmu);
+    }
+
+    if (current.network.mac_address != previous.network.mac_address) {
+        ps2::set_mac_address(iris->ps2, current.network.mac_address.data());
+    }
+
+    if (current.network.slirp != previous.network.slirp) {
+        slirp::restart(iris->ps2->speed->smap, current.network.slirp, &iris->log.slirp);
+    }
+
+    if (current.logging != previous.logging) {
+        log_apply_settings(iris);
+    }
+
+    if (current.arcade != previous.arcade) {
+        settings::apply_arcade_dip_switches(iris);
+    }
+
+    if (current.modchip != previous.modchip) {
+        settings::apply_modchip(iris);
+    }
+}
+
+bool SettingsWindow::dirty() const {
+    return draft != base;
+}
+
+bool SettingsWindow::can_apply() const {
+    if (!dirty()) return false;
+
+    if (!draft.network.slirp.enabled) {
+        return true;
+    }
+
+    return slirp::validate(draft.network.slirp).fields == 0;
+}
+
+void SettingsWindow::sync_draft() {
+    for_each_draft_field(iris->settings, base, draft, [](auto& live, auto& base, auto& draft) {
+        sync_field(live, base, draft);
+    });
+}
+
+void SettingsWindow::apply() {
+    if (!can_apply()) return;
+
+    Settings previous = iris->settings;
+
+    for_each_draft_field(iris->settings, base, draft, [](auto& live, auto& base, auto& draft) {
+        commit_field(live, base, draft);
+    });
+
+    apply_system_changes(iris, previous);
+
+    settings::save(iris);
+}
+
+void SettingsWindow::discard() {
+    draft = base;
+}
+
+void SettingsWindow::render_footer(float footer_top) {
+    using namespace ImGui;
+
+    const ImGuiStyle& style = GetStyle();
+    const ImVec2 window_pos = GetWindowPos();
+    const ImVec2 window_size = GetWindowSize();
+    const ImVec2 window_end(window_pos.x + window_size.x, window_pos.y + window_size.y);
+
+    ImDrawList* draw_list = GetWindowDrawList();
+
+    PushClipRect(window_pos, window_end, false);
+
+    draw_list->AddRectFilled(
+        ImVec2(window_pos.x, footer_top),
+        window_end,
+        GetColorU32(GetStyleColorVec4(ImGuiCol_TitleBgCollapsed)),
+        style.WindowRounding,
+        ImDrawFlags_RoundCornersBottom
+    );
+
+    draw_list->AddLine(
+        ImVec2(window_pos.x, footer_top),
+        ImVec2(window_end.x, footer_top),
+        GetColorU32(ImGuiCol_Border)
+    );
+
+    PopClipRect();
+
+    const float line_start = style.WindowPadding.x;
+    const float right_edge = window_size.x - style.WindowPadding.x;
+
+    SetCursorScreenPos(ImVec2(window_pos.x + line_start, footer_top + style.WindowPadding.y));
+
+    if (dirty()) {
+        AlignTextToFramePadding();
+
+        if (can_apply()) {
+            TextColored(ImVec4(211.0/255.0, 167.0/255.0, 30.0/255.0, 1.0), ICON_MS_FIBER_MANUAL_RECORD " Unsaved changes");
+        } else {
+            TextColored(ImVec4(230.0/255.0, 90.0/255.0, 90.0/255.0, 1.0), ICON_MS_ERROR " Invalid network settings");
+        }
+
+        SameLine();
+    }
+
+    const float label_width = (std::max)(CalcTextSize("Cancel").x, CalcTextSize("Apply").x) + style.FramePadding.x * 2.0F;
+    const float button_width = (std::max)(label_width, FOOTER_BUTTON_MIN_WIDTH);
+    const ImVec2 button_size(button_width, 0.0F);
+
+    SetCursorPosX((std::max)(right_edge - button_width * 2.0F - style.ItemSpacing.x, GetCursorPosX()));
+
+    if (Button("Cancel", button_size)) {
+        discard();
+
+        open = false;
+    }
+
+    SameLine();
+
+    BeginDisabled(!can_apply());
+
+    if (Button("Apply", button_size)) {
+        apply();
+    }
+
+    EndDisabled();
+}
+
+void SettingsWindow::draw_close_prompt() {
+    using namespace ImGui;
+
+    if (close_prompt_pending) {
+        OpenPopup("###closeprompt");
+
+        close_prompt_pending = false;
+    }
+
+    ImGuiWindowFlags flags = ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings;
+
+    if (GetIO().ConfigFlags & ImGuiConfigFlags_ViewportsEnable && !GetIO().ConfigViewportsNoDecoration) {
+        flags |= ImGuiWindowFlags_NoTitleBar;
+    }
+
+    ImGuiWindowClass window_class;
+
+    window_class.ViewportFlagsOverrideSet = ImGuiViewportFlags_NoAutoMerge;
+
+    SetNextWindowClass(&window_class);
+    SetNextWindowPos(GetMainViewport()->GetCenter(), ImGuiCond_Appearing, ImVec2(0.5F, 0.5F));
+
+    if (!BeginPopupModal("Unsaved changes###closeprompt", nullptr, flags)) {
+        return;
+    }
+
+    PushFont(iris->ui.font_heading);
+    TextUnformatted("Apply your changes?");
+    PopFont();
+
+    Spacing();
+
+    TextUnformatted("Some settings were changed but not applied.");
+
+    Spacing();
+    Separator();
+    Spacing();
+
+    BeginDisabled(!can_apply());
+
+    if (Button("Apply")) {
+        apply();
+
+        open = false;
+
+        CloseCurrentPopup();
+    }
+
+    EndDisabled();
+
+    SameLine();
+
+    if (Button("Discard")) {
+        discard();
+
+        open = false;
+
+        CloseCurrentPopup();
+    }
+
+    SameLine();
+
+    if (Button("Keep editing")) {
+        CloseCurrentPopup();
+    }
+
+    EndPopup();
 }
 
 static int format_slot = -1;
@@ -3310,7 +3538,14 @@ bool SettingsWindow::begin() {
     if (GetIO().ConfigFlags & ImGuiConfigFlags_ViewportsEnable && !GetIO().ConfigViewportsNoDecoration)
         flags |= ImGuiWindowFlags_NoTitleBar;
 
-    return Begin(title, &open, flags);
+    bool visible = Begin(title, &open, flags);
+
+    if (!open && dirty()) {
+        open = true;
+        close_prompt_pending = true;
+    }
+
+    return visible;
 }
 
 void SettingsWindow::end() {
@@ -3321,10 +3556,18 @@ void SettingsWindow::end() {
 void SettingsWindow::on_render() {
     using namespace ImGui;
 
+    sync_draft();
+
+    const ImGuiStyle& style = GetStyle();
+    const float footer_height = GetFrameHeight() + style.WindowPadding.y * 2.0F;
+    const float footer_top = GetWindowPos().y + GetWindowSize().y - footer_height;
+
+    const float body_height = (std::max)(footer_top - GetCursorScreenPos().y - style.WindowPadding.y, 0.0F);
+
     PushStyleVarX(ImGuiStyleVar_ButtonTextAlign, 0.0);
     PushStyleVarY(ImGuiStyleVar_ItemSpacing, 6.0);
 
-    if (BeginChild("##sidebar", ImVec2(175, GetContentRegionAvail().y), ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_Borders)) {
+    if (BeginChild("##sidebar", ImVec2(175, body_height), ImGuiChildFlags_Borders)) {
         for (int i = 0; settings_buttons[i]; i++) {
             if (selected == i) PushStyleColor(ImGuiCol_Button, GetStyle().Colors[ImGuiCol_ButtonHovered]);
 
@@ -3340,9 +3583,9 @@ void SettingsWindow::on_render() {
 
     PopStyleVar(2);
 
-    if (BeginChild("##content", ImVec2(0, GetContentRegionAvail().y), ImGuiChildFlags_AutoResizeY)) {
+    if (BeginChild("##content", ImVec2(0, body_height))) {
         switch (selected) {
-            case 0: show_system_settings(iris); break;
+            case 0: show_system_settings(iris, draft); break;
             case 1: show_paths_settings(iris); break;
             case 2: show_library_settings(iris); break;
             case 3: show_graphics_settings(iris); break;
@@ -3355,8 +3598,11 @@ void SettingsWindow::on_render() {
         }
     } EndChild();
 
+    render_footer(footer_top);
+
     draw_reset_prompt(iris);
     draw_restore_prompt(iris);
+    draw_close_prompt();
 }
 
 }

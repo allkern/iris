@@ -39,7 +39,9 @@ struct SettingsWindow : Applet {
         title = "Settings";
         flags =
             ImGuiWindowFlags_NoCollapse |
-            ImGuiWindowFlags_NoDocking;
+            ImGuiWindowFlags_NoDocking |
+            ImGuiWindowFlags_NoScrollbar |
+            ImGuiWindowFlags_NoScrollWithMouse;
         persist = false;
         needs_ps2 = true;
     }
@@ -52,7 +54,20 @@ struct SettingsWindow : Applet {
     void sync_paths();
     bool paths_dirty() const;
 
+    bool dirty() const;
+    bool can_apply() const;
+    void sync_draft();
+    void apply();
+    void discard();
+    void render_footer(float footer_top);
+    void draw_close_prompt();
+
     int selected = 0;
+
+    Settings base;
+    Settings draft;
+
+    bool close_prompt_pending = false;
 
     std::string bios_buf;
     std::string arcade_bios_bufs[emu::ARCADE_BIOS_COUNT];

@@ -27,6 +27,7 @@
 
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <string>
 #include <utility>
@@ -62,7 +63,7 @@ struct SystemSettings {
 };
 
 struct NetworkSettings {
-    uint8_t mac_address[6] = { 0 };
+    std::array <uint8_t, 6> mac_address = {};
     slirp::Config slirp;
 
     bool operator==(const NetworkSettings&) const = default;
