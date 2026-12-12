@@ -256,7 +256,7 @@ static bool pointer_wants_grab(Instance* iris) {
         return true;
     }
 
-    return iris->input.arcade_pointer_grab && get_arcade_pointer(iris);
+    return iris->settings.input.arcade_pointer_grab && get_arcade_pointer(iris);
 }
 
 static void set_pointer_grab(Instance* iris, bool grab) {
@@ -563,7 +563,7 @@ void update_window(Instance* iris) {
 
     applets::render(iris);
 
-    if (iris->ui.show_status_bar && !iris->fullscreen && !iris->no_decorations) show_status_bar(iris);
+    if (iris->ui.show_status_bar && !iris->settings.graphics.fullscreen && !iris->settings.graphics.no_decorations) show_status_bar(iris);
     if (iris->ui.show_imgui_demo) ShowDemoWindow(&iris->ui.show_imgui_demo);
     if (iris->ui.show_overlay) show_overlay(iris);
     if (iris->fatal_error) show_fatal_error(iris);
@@ -598,7 +598,7 @@ void update_window(Instance* iris) {
 
         ImVec2 pos = ImVec2(width - ts.x - offset.x, menubar_offset + offset.y);
 
-        if (iris->ui.imgui_enable_viewports) {
+        if (iris->settings.ui.enable_viewports) {
             ImVec2 window_pos = GetMainViewport()->Pos;
 
             pos.x = window_pos.x + pos.x;
@@ -702,7 +702,7 @@ bool init(Instance* iris) {
         return false;
     }
 
-    if (!vulkan::init(iris, iris->vk.vulkan_enable_validation_layers)) {
+    if (!vulkan::init(iris, iris->settings.vulkan.enable_validation_layers)) {
         iris_error(&iris->log.iris, "Failed to initialize Vulkan");
 
         return false;
@@ -744,7 +744,7 @@ bool init(Instance* iris) {
         return false;
     }
 
-    iris->ui.show_library = iris->library.show_on_startup && iris->loaded.empty() && iris->arcade_id.empty();
+    iris->ui.show_library = iris->settings.library.show_on_startup && iris->loaded.empty() && iris->arcade_id.empty();
     iris->ui.show_library_saved = iris->ui.show_library;
 
     iris->updates.checker = updater::create_checker();
@@ -765,7 +765,7 @@ bool init(Instance* iris) {
     // };
     // iris->applets.updater.show();
 
-    const bool check_updates = iris->updates.check_on_startup && !iris->headless;
+    const bool check_updates = iris->settings.updates.check_on_startup && !iris->headless;
 
     if (check_updates && updater::enabled()) {
         request_update_check(iris, false);
@@ -808,25 +808,25 @@ bool init(Instance* iris) {
 }
 
 static bool can_scanout_async(Instance* iris) {
-    return iris->frame_pipelining
+    return iris->settings.system.frame_pipelining
         && iris->renderer
         && iris->renderer->active_backend == gs::renderer::BACKEND_HARDWARE
-        && !iris->hardware_backend_config.enable_analog_video
+        && !iris->settings.graphics.hardware.enable_analog_video
         && !(iris->debug.gsdump && gs::dump::is_active(iris->debug.gsdump))
         && !iris->ui.loading_file_active;
 }
 
 static bool paced_presentation(Instance* iris) {
     return !iris->headless
-        && iris->frame_pacing == render::PACING_STEADY
-        && (iris->present_mode == render::FPS_60 || iris->present_mode == render::FPS_30)
+        && iris->settings.graphics.frame_pacing == render::PACING_STEADY
+        && (iris->settings.graphics.present_mode == render::FPS_60 || iris->settings.graphics.present_mode == render::FPS_30)
         && can_scanout_async(iris);
 }
 
 static std::chrono::nanoseconds frame_target(Instance* iris) {
     double framerate = gs::get_field_rate(iris->ps2->gs);
 
-    if (iris->present_mode == render::FPS_30) {
+    if (iris->settings.graphics.present_mode == render::FPS_30) {
         framerate /= 2.0;
     }
 
@@ -1037,7 +1037,7 @@ SDL_AppResult update(Instance* iris) {
     iris->ps2->ee->intc_reads = 0;
     iris->ps2->ee->csr_reads = 0;
 
-    switch (iris->present_mode) {
+    switch (iris->settings.graphics.present_mode) {
         case render::FPS_30:
         case render::FPS_60: {
             using namespace std::chrono;
@@ -1095,7 +1095,7 @@ static bool guest_owns_pointer(Instance* iris) {
 }
 
 static void move_arcade_pointer(Instance* iris, s2x6::acjv::Acjv* acjv, float dx, float dy) {
-    float s = iris->input.pointer_sensitivity;
+    float s = iris->settings.input.pointer_sensitivity;
 
     iris->input.pointer_x = std::clamp(iris->input.pointer_x + (dx * s) / iris->render_width, -0.1f, 1.1f);
     iris->input.pointer_y = std::clamp(iris->input.pointer_y + (dy * s) / iris->render_height, -0.1f, 1.1f);
@@ -1140,7 +1140,7 @@ static bool try_open_context_menu(Instance* iris, SDL_Event* event) {
         return false;
     }
 
-    if (get_arcade_pointer(iris) && !iris->input.arcade_pointer_grab) {
+    if (get_arcade_pointer(iris) && !iris->settings.input.arcade_pointer_grab) {
         return false;
     }
 
@@ -1177,7 +1177,7 @@ static void handle_lightgun_event(Instance* iris, SDL_Event* event) {
     bool touch = acjv->mode == s2x6::acjv::MODE_TOUCH;
     bool grabbed = iris->input.pointer_grabbed;
 
-    if (iris->input.arcade_pointer_grab && !grabbed)
+    if (iris->settings.input.arcade_pointer_grab && !grabbed)
         return;
 
     switch (event->type) {
@@ -1300,7 +1300,7 @@ SDL_AppResult handle_events(Instance* iris, SDL_Event* event) {
         case SDL_EVENT_WINDOW_RESIZED: {
             int height = event->window.data2 - get_menubar_height(iris);
 
-            if (iris->remember_window_size && !iris->fullscreen && height > 0) {
+            if (iris->settings.graphics.remember_window_size && !iris->settings.graphics.fullscreen && height > 0) {
                 iris->window_width = event->window.data1;
                 iris->window_height = height;
             }
@@ -1320,9 +1320,9 @@ SDL_AppResult handle_events(Instance* iris, SDL_Event* event) {
                     if ((SDL_GetTicks() - iris->input.double_click_counter) > iris->input.double_click_interval) {
                         iris->input.double_click_counter = SDL_GetTicks();
                     } else {
-                        iris->fullscreen = !iris->fullscreen;
+                        iris->settings.graphics.fullscreen = !iris->settings.graphics.fullscreen;
 
-                        SDL_SetWindowFullscreen(iris->window, iris->fullscreen);
+                        SDL_SetWindowFullscreen(iris->window, iris->settings.graphics.fullscreen);
                     }
                 } else {
                     iris->input.double_click_counter = SDL_GetTicks();
@@ -1503,14 +1503,14 @@ SDL_AppResult handle_events(Instance* iris, SDL_Event* event) {
 }
 
 int get_menubar_inset(Instance* iris) {
-    if (menu::native() || iris->fullscreen || iris->no_decorations)
+    if (menu::native() || iris->settings.graphics.fullscreen || iris->settings.graphics.no_decorations)
         return 0;
 
     return iris->ui.menubar_height;
 }
 
 int get_menubar_height(Instance* iris) {
-    if (iris->no_decorations)
+    if (iris->settings.graphics.no_decorations)
         return 0;
 
     int height = menu::native() ? 0 : iris->ui.menubar_height;
@@ -1575,7 +1575,7 @@ static void write_profiling_header(Instance* iris, FILE* file) {
     fprintf(file, "duration: %.2f s\n", seconds);
     fprintf(file, "frames: %llu\n", (unsigned long long)iris->profiling.frames);
     fprintf(file, "average fps: %.2f (measured with the profiler running)\n", fps);
-    fprintf(file, "present mode: %s\n", profiling_present_mode_name(iris->present_mode));
+    fprintf(file, "present mode: %s\n", profiling_present_mode_name(iris->settings.graphics.present_mode));
     fprintf(file, "render resolution: %ux%u\n", (unsigned)iris->render_width, (unsigned)iris->render_height);
 
     fprintf(file, "vu0: %s, vu1: %s, jit threshold %d, region limit %d\n",
@@ -1690,7 +1690,7 @@ void destroy(Instance* iris) {
         }
     }
 
-    if (iris->ui.imgui_enable_viewports) {
+    if (iris->settings.ui.enable_viewports) {
         iris->applets.ee_control.open = false;
         iris->applets.ee_state.open = false;
         iris->applets.ee_interrupts.open = false;

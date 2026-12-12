@@ -98,7 +98,7 @@ std::string get_arcade_bios_path(Instance* iris, int system) {
     if (slot < 0)
         return "";
 
-    return iris->paths.arcade_bios_paths[slot];
+    return iris->settings.paths.arcade_bios_paths[slot];
 }
 
 bool init(Instance* iris) {
@@ -127,7 +127,7 @@ void destroy(Instance* iris) {
 }
 
 void clean_arcade_files(Instance* iris) {
-    if (iris->cache_arcade_files)
+    if (iris->settings.arcade.cache_files)
         return;
 
     std::error_code ec;
@@ -161,7 +161,7 @@ void finalize_load(Instance* iris) {
 
     vulkan::wait_idle(iris);
 
-    gs::renderer::hotswap(iris->renderer, iris->renderer_backend);
+    gs::renderer::hotswap(iris->renderer, iris->settings.graphics.renderer_backend);
 
     iris->ui.loading_file_active = false;
     iris->ui.loading_target = "";
@@ -183,7 +183,7 @@ void finalize_load(Instance* iris) {
             clean_arcade_files(iris);
         }
 
-        if (iris->autostart)
+        if (iris->settings.system.autostart)
             iris->debug.pause = false;
     }
 }
@@ -358,7 +358,7 @@ int open_file_thread(Instance* iris, std::string file) {
         elf::load_symbols_from_disc(iris);
         patches::apply(iris, boot_file);
 
-        ps2::set_system(iris->ps2, iris->system);
+        ps2::set_system(iris->ps2, iris->settings.system.model);
         emu::load_rom_files(iris);
         ps2::boot_file(iris->ps2, boot_file);
 
@@ -371,14 +371,14 @@ int open_file_thread(Instance* iris, std::string file) {
 
     iris->paths.host_elf_dir = std::filesystem::path(file).parent_path().string();
 
-    if (iris->paths.host_from_elf)
+    if (iris->settings.devices.host_from_elf)
         settings::apply_device_maps(iris);
 
     // Note: We need the trailing whitespaces here because of IOMAN HLE
     // Load executable
     file = "host:  " + file;
 
-    ps2::set_system(iris->ps2, iris->system);
+    ps2::set_system(iris->ps2, iris->settings.system.model);
     emu::load_rom_files(iris);
     ps2::boot_file(iris->ps2, file.c_str());
 
@@ -419,7 +419,7 @@ int open_file(Instance* iris, std::string file) {
         return load_arcade(iris, file) ? 0 : 1;
     }
 
-    if (iris->ui.warn_unknown_files && !is_known_file(file)) {
+    if (iris->settings.ui.warn_unknown_files && !is_known_file(file)) {
         request_open_unknown_file(iris, file);
 
         return 0;
@@ -451,7 +451,7 @@ static int boot_ps2_path_thread(Instance* iris, std::string path) {
 
     patches::apply(iris, path.c_str());
 
-    ps2::set_system(iris->ps2, iris->system);
+    ps2::set_system(iris->ps2, iris->settings.system.model);
     emu::load_rom_files(iris);
     ps2::boot_file(iris->ps2, path.c_str());
 
@@ -930,7 +930,7 @@ static bool arcade_boots_from_dongle(Instance* iris, const ArcadeSource& source)
     if (source.bootprog.empty())
         return false;
 
-    return iris->arcade_dongle_boot;
+    return iris->settings.arcade.dongle_boot;
 }
 
 static const char* find_missing_arcade_file(Instance* iris, const ArcadeSource& source) {
@@ -1596,7 +1596,7 @@ static bool load_arcade_source(Instance* iris, const ArcadeSource& source) {
 
     int system = source.system;
 
-    if (!iris->enable_magicgate && (system == ps2::KONAMI_PYTHON || system == ps2::KONAMI_PYTHON2)) {
+    if (!iris->settings.magicgate.enabled && (system == ps2::KONAMI_PYTHON || system == ps2::KONAMI_PYTHON2)) {
         iris_warning(&iris->log.emu, "MagicGate is disabled, {} games need it to boot",
             get_system_name(iris, system));
 
@@ -2031,7 +2031,7 @@ void close_game(Instance* iris) {
     iris->loaded = "";
     iris->arcade_id = "";
 
-    ps2::set_system(iris->ps2, iris->system);
+    ps2::set_system(iris->ps2, iris->settings.system.model);
     load_rom_files(iris);
     ps2::reset(iris->ps2);
 
@@ -2043,7 +2043,7 @@ void close_game(Instance* iris) {
 
     clean_arcade_files(iris);
 
-    iris->ui.show_library = iris->ui.show_library_saved || iris->library.show_on_startup;
+    iris->ui.show_library = iris->ui.show_library_saved || iris->settings.library.show_on_startup;
 }
 
 static bool arcade_system_supported(int system) {
@@ -2216,7 +2216,7 @@ const char* get_system_name(Instance* iris, int system) {
 }
 
 const char* get_current_system_name(Instance* iris) {
-    switch (iris->system) {
+    switch (iris->settings.system.model) {
         case ps2::AUTO: return get_system_name(iris, iris->ps2->detected_system);
         case ps2::RETAIL:
         case ps2::RETAIL_DRAGON:
@@ -2231,7 +2231,7 @@ const char* get_current_system_name(Instance* iris) {
         case ps2::NAMCO_SYSTEM_256:
         case ps2::NAMCO_SYSTEM_SUPER_256:
         case ps2::WEGA_HVX:
-            return g_system_names[iris->system];
+            return g_system_names[iris->settings.system.model];
         default: return "Unknown";
     }
 }
@@ -2269,14 +2269,14 @@ std::filesystem::path get_rom_path(std::filesystem::path filename, std::string e
 }
 
 bool load_rom_files(Instance* iris) {
-    bool loaded = ps2::load_bios(iris->ps2, iris->paths.bios_path.c_str());
+    bool loaded = ps2::load_bios(iris->ps2, iris->settings.paths.bios_path.c_str());
 
-    std::string rom1 = iris->paths.rom1_path;
-    std::string rom2 = iris->paths.rom2_path;
-    std::string nvram = iris->paths.nvram_path;
+    std::string rom1 = iris->settings.paths.rom1_path;
+    std::string rom2 = iris->settings.paths.rom2_path;
+    std::string nvram = iris->settings.paths.nvram_path;
 
-    if (iris->paths.auto_paths) {
-        std::filesystem::path bios_path(iris->paths.bios_path);
+    if (iris->settings.paths.auto_paths) {
+        std::filesystem::path bios_path(iris->settings.paths.bios_path);
 
         // Get full path without extension
         bios_path = bios_path.parent_path() / bios_path.stem();

@@ -150,11 +150,11 @@ void show_ee_disassembly_view(Instance* iris) {
 
     float font_scale = GetStyle().FontScaleMain;
 
-    GetStyle().FontScaleMain = iris->ui.codeview_font_scale;
+    GetStyle().FontScaleMain = iris->settings.ui.codeview_font_scale;
 
     PushFont(iris->ui.font_code);
 
-    if (!iris->ui.codeview_use_theme_background) {
+    if (!iris->settings.ui.codeview_use_theme_background) {
         PushStyleColor(ImGuiCol_TableRowBg, ImVec4(
             iris->ui.codeview_color_background.Value.x,
             iris->ui.codeview_color_background.Value.y,
@@ -347,7 +347,7 @@ void show_ee_disassembly_view(Instance* iris) {
         EndTable();
     }
 
-    if (!iris->ui.codeview_use_theme_background) {
+    if (!iris->settings.ui.codeview_use_theme_background) {
         PopStyleColor(4);
     }
 
@@ -361,11 +361,11 @@ void show_iop_disassembly_view(Instance* iris) {
 
     float font_scale = GetStyle().FontScaleMain;
 
-    GetStyle().FontScaleMain = iris->ui.codeview_font_scale;
+    GetStyle().FontScaleMain = iris->settings.ui.codeview_font_scale;
 
     PushFont(iris->ui.font_code);
 
-    if (!iris->ui.codeview_use_theme_background) {
+    if (!iris->settings.ui.codeview_use_theme_background) {
         PushStyleColor(ImGuiCol_TableRowBg, ImVec4(
             iris->ui.codeview_color_background.Value.x,
             iris->ui.codeview_color_background.Value.y,
@@ -542,7 +542,7 @@ void show_iop_disassembly_view(Instance* iris) {
 
     PopFont();
 
-    if (!iris->ui.codeview_use_theme_background) {
+    if (!iris->settings.ui.codeview_use_theme_background) {
         PopStyleColor(4);
     }
 

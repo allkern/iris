@@ -73,7 +73,7 @@ void GsDumpTool::on_render() {
     bool capturing = iris->debug.gsdump_armed ||
         (iris->debug.gsdump && gs::dump::is_active(iris->debug.gsdump));
 
-    if (iris->renderer_backend != gs::renderer::BACKEND_HARDWARE) {
+    if (iris->settings.graphics.renderer_backend != gs::renderer::BACKEND_HARDWARE) {
         TextColored(ImVec4(1.0f, 0.6f, 0.2f, 1.0f),
             ICON_MS_WARNING " GS dumps require the hardware (Vulkan) renderer.");
         Spacing();
@@ -140,7 +140,7 @@ void GsDumpTool::on_render() {
         }
     } else {
         BeginDisabled(filename[0] == '\0' ||
-            iris->renderer_backend != gs::renderer::BACKEND_HARDWARE);
+            iris->settings.graphics.renderer_backend != gs::renderer::BACKEND_HARDWARE);
 
         if (Button("Start capture")) {
             iris->debug.pause = false;

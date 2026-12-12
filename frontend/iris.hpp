@@ -129,7 +129,6 @@ struct Instance {
         VkPipelineLayout pipeline_layout = VK_NULL_HANDLE;
         VkRenderPass render_pass = VK_NULL_HANDLE;
         VkPipeline pipeline = VK_NULL_HANDLE;
-        VkClearValue clear_value = { 11 / 255.0f, 11 / 255.0f, 13 / 255.0f, 1.0 };
         VkBuffer vertex_buffer = VK_NULL_HANDLE;
         VkDeviceMemory vertex_buffer_memory = VK_NULL_HANDLE;
         VkBuffer vertex_staging_buffer = VK_NULL_HANDLE;
@@ -166,9 +165,7 @@ struct Instance {
         int fsr_height = 0;
         shaders::Pass* fsr_easu = nullptr;
         shaders::Pass* fsr_rcas = nullptr;
-        int vulkan_physical_device = -1;
         int vulkan_selected_device_index = 0;
-        bool vulkan_enable_validation_layers = false;
     } vk;
 
     // ImGui fonts, colors, textures and window visibility
@@ -192,11 +189,6 @@ struct Instance {
         bool show_overlay = false;
         bool show_library = false;
         bool show_library_saved = false;
-        bool confirm_exit = true;
-        bool warn_unknown_files = true;
-        int theme = imgui::GRANITE_NEO;
-        bool imgui_enable_viewports = true;
-        int codeview_color_scheme = 0;
         ImColor codeview_color_text = IM_COL32(131, 148, 150, 255);
         ImColor codeview_color_comment = IM_COL32(88, 110, 117, 255);
         ImColor codeview_color_mnemonic = IM_COL32(211, 167, 30, 255);
@@ -205,10 +197,7 @@ struct Instance {
         ImColor codeview_color_other = IM_COL32(89, 89, 89, 255);
         ImColor codeview_color_background = IM_COL32(30, 30, 30, 255);
         ImColor codeview_color_highlight = IM_COL32(75, 75, 75, 255);
-        float codeview_font_scale = 1.0f;
-        bool codeview_use_theme_background = true;
         int menubar_height = 0;
-        float ui_scale = 1.0f;
         int docking_mode = 0;
         std::deque <Notification> notifications = {};
         float dim_target_alpha = 0.0f;
@@ -246,8 +235,6 @@ struct Instance {
         uint64_t wega_keys = 0;
         dev::mcd::Mcd* mcd[2] = { nullptr };
         int mcd_slot_type[2] = { 0 };
-        bool arcade_pointer_grab = false;
-        float pointer_sensitivity = 1.0f;
         bool pointer_grabbed = false;
         float pointer_x = 0.5f;
         float pointer_y = 0.5f;
@@ -308,52 +295,28 @@ struct Instance {
     struct {
         std::string elf_path = "";
         std::string boot_path = "";
-        std::string bios_path = "";
-        std::string arcade_bios_paths[emu::ARCADE_BIOS_COUNT] = {};
-        std::string rom1_path = "";
-        std::string rom2_path = "";
-        std::string nvram_path = "";
         std::string disc_path = "";
         std::string pref_path = "";
         std::string mcd0_path = "";
         std::string mcd1_path = "";
         std::string snap_path = "";
-        std::string flash_path = "";
         std::string ini_path = "";
-        std::string gcdb_path = "";
-        std::string hdd_path = "";
         std::string hdd_id_path = "";
         std::string dongle_black_path = "";
         std::string dongle_white_path = "";
         std::string mecha_card_id_path = "";
-        std::string mecha_civ_path = "";
-        std::string mecha_cks_path = "";
-        std::string mecha_eks_path = "";
-        std::string mecha_kek_path = "";
-        std::string mecha_kelf_kbit_path = "";
-        std::string mecha_kelf_kc_path = "";
-        std::string modchip_flash_path = "";
-        std::string wega_nand_paths[2] = {};
         std::string wega_export_path = "";
-        bool auto_paths = true;
 
         bool pinned_rom1 = false;
         bool pinned_rom2 = false;
         bool pinned_nvram = false;
-        std::string host_path = "";
-        bool host_from_elf = false;
         std::string host_elf_dir = "";
-        std::vector <std::pair <std::string, std::string>> device_maps;
         std::string settings_path = "";
         std::string mappings_path = "";
-        std::string log_path = "";
     } paths;
 
     struct {
         std::vector <std::string> dirs = {};
-        bool recursive = true;
-        bool show_on_startup = true;
-        bool download_covers = true;
         int view = library::VIEW_LIST;
         float grid_size = 180.0f;
         int sort = library::SORT_TITLE;
@@ -362,7 +325,6 @@ struct Instance {
     } library;
 
     struct {
-        bool check_on_startup = true;
         std::string skipped_version = "";
         std::string previous_version = "";
         bool has_backup = false;
@@ -372,6 +334,8 @@ struct Instance {
         updater::Manifest manifest;
         std::filesystem::path relaunch;
     } updates;
+
+    Settings settings;
 
     Applets applets;
 
@@ -409,8 +373,6 @@ struct Instance {
 
     std::deque <LogEntry> log_history;
     std::mutex log_mutex;
-    bool log_to_console = true;
-    bool log_to_file = true;
     logger::Level log_level = logger::LEVEL_INFO;
     FILE* log_file = nullptr;
     std::string log_file_path = "";
@@ -424,46 +386,17 @@ struct Instance {
     unsigned int render_height = 480;
     float render_x = 0.0f;
     float render_y = 0.0f;
-    unsigned int renderer_backend = gs::renderer::BACKEND_HARDWARE;
     gs::renderer::Renderer* renderer = nullptr;
-    bool frame_pipelining = true;
     bool scanout_async = false;
     uint64_t scanout_id = 0;
     gs::renderer::Image scanout_image = {};
-    uint8_t mac_address[6] = { 0 };
-    slirp::Config slirp_config;
     bool open = false;
 
-    bool fullscreen = false;
-    bool no_decorations = false;
-    bool remember_window_size = false;
-    int aspect_mode = render::AUTO;
-    int filter = render::BILINEAR;
-    bool integer_scaling = false;
     float fsr_sharpness = 0.25f;
-    float scale = 1.5f;
     int window_mode = 0;
-    bool skip_fmv = false;
-    int system = ps2::AUTO;
-    int video_mode = gs::VIDEO_MODE_AUTO;
-    bool enable_shaders = false;
-    bool autostart = true;
-    bool cache_arcade_files = false;
-    bool arcade_dongle_boot = true;
-    bool enable_patches = true;
-    bool apply_patches_on_insert = true;
 
-    bool system_2x6_rgb_level = false;
-    bool system_2x6_monitor_frequency = false;
-    bool system_2x6_video_sync = false;
-    bool enable_magicgate = true;
-    bool enable_modchip = false;
-    bool emulate_mmu = false;
 
     int p2io_input_type = 4;
-    int angle = 0;
-    bool flip_x = false;
-    bool flip_y = false;
     std::deque <Recent> recents;
     bool dump_to_file = true;
     bool headless = false;
@@ -472,15 +405,7 @@ struct Instance {
     int frames = 0;
     float fps = 0.0f;
     unsigned int ticks = 0;
-    int timescale = 1;
-    int present_mode = render::FPS_60;
     int capped_present_mode = render::FPS_60;
-    int frame_pacing = render::PACING_STEADY;
-    int screenshot_format = render::PNG;
-    int screenshot_jpg_quality_mode = render::MAXIMUM;
-    int screenshot_jpg_quality = 50;
-    int screenshot_mode = render::INTERNAL;
-    bool screenshot_shader_processing = false;
     bool limit_fps = true;
     float fps_cap = 60.0f;
     std::chrono::high_resolution_clock::time_point frame_deadline;
@@ -515,16 +440,6 @@ struct Instance {
     float avg_frames;
     int screenshot_counter = 0;
 
-    gs::renderer::HardwareConfig hardware_backend_config;
-
-#ifdef _WIN32
-    int windows_titlebar_style = IRIS_TITLEBAR_SEAMLESS;
-    bool windows_enable_borders = true;
-#endif
-
-#ifdef IRIS_HAS_DARK_TITLEBAR
-    bool dark_titlebar = true;
-#endif
 
 };
 

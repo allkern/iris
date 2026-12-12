@@ -312,7 +312,7 @@ void MediaTool::show_hdd_tab() {
             report(iris, r, "HDD image", path);
 
             if (r >= 0 && hdd_attach) {
-                iris->paths.hdd_path = path;
+                iris->settings.paths.hdd_path = path;
             }
         }
     }

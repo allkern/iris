@@ -93,7 +93,7 @@ static bool apply_to_window(Instance* iris, HWND hwnd) {
     if (!hwnd)
         return false;
 
-    COLORREF border_color = iris->windows_enable_borders ? DWMWA_COLOR_DEFAULT : DWMWA_COLOR_NONE;
+    COLORREF border_color = iris->settings.ui.windows_enable_borders ? DWMWA_COLOR_DEFAULT : DWMWA_COLOR_NONE;
 
     if (!SUCCEEDED(DwmSetWindowAttribute(
         hwnd,
@@ -104,8 +104,8 @@ static bool apply_to_window(Instance* iris, HWND hwnd) {
         return false;
     }
 
-    if (iris->windows_titlebar_style == IRIS_TITLEBAR_DEFAULT) {
-        BOOL dark_mode = iris->dark_titlebar;
+    if (iris->settings.ui.windows_titlebar_style == IRIS_TITLEBAR_DEFAULT) {
+        BOOL dark_mode = iris->settings.ui.dark_titlebar;
 
         if (!SUCCEEDED(DwmSetWindowAttribute(
             hwnd,
@@ -121,7 +121,7 @@ static bool apply_to_window(Instance* iris, HWND hwnd) {
 
     bool result = false;
 
-    switch (iris->windows_titlebar_style) {
+    switch (iris->settings.ui.windows_titlebar_style) {
         case IRIS_TITLEBAR_DEFAULT: {
             COLORREF color = DWMWA_COLOR_DEFAULT;
 

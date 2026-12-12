@@ -88,14 +88,14 @@ void handle_log_event(void* udata, logger::Timestamp time, logger::Level level, 
         while (iris->log_history.size() > LOG_HISTORY_MAX)
             iris->log_history.pop_front();
 
-        if (iris->log_to_file && iris->log_file) {
+        if (iris->settings.logging.to_file && iris->log_file) {
             log_write_file(iris, iris->log_history.back());
 
             fflush(iris->log_file);
         }
     }
 
-    if (iris->log_to_console) {
+    if (iris->settings.logging.to_console) {
         FILE* stream = level >= logger::LEVEL_WARNING ? stderr : stdout;
 
         std::string stamp = log_format_time(time);

@@ -697,7 +697,7 @@ static void draw_context_menu(Instance* iris, const Entry& entry) {
 static bool draw_list_row(Instance* iris, const Entry& entry, int index, float height) {
     using namespace ImGui;
 
-    float scale = iris->ui.ui_scale;
+    float scale = iris->settings.ui.scale;
 
     ImDrawList* dl = GetWindowDrawList();
 
@@ -798,7 +798,7 @@ static void draw_list(Instance* iris) {
 
     const std::vector <Entry>& entries = library::entries(iris);
 
-    float scale = iris->ui.ui_scale;
+    float scale = iris->settings.ui.scale;
     float height = 74.0f * scale;
     float spacing = 4.0f * scale;
 
@@ -836,7 +836,7 @@ static void draw_list(Instance* iris) {
 static bool draw_grid_card(Instance* iris, const Entry& entry, int index, ImVec2 origin, float width, float cover_height, float text_height) {
     using namespace ImGui;
 
-    float scale = iris->ui.ui_scale;
+    float scale = iris->settings.ui.scale;
 
     ImDrawList* dl = GetWindowDrawList();
 
@@ -931,7 +931,7 @@ static void draw_grid(Instance* iris) {
 
     const std::vector <Entry>& entries = library::entries(iris);
 
-    float scale = iris->ui.ui_scale;
+    float scale = iris->settings.ui.scale;
     float gap = 16.0f * scale;
     float target = std::clamp(iris->library.grid_size, 120.0f, 280.0f) * scale;
     float avail = GetContentRegionAvail().x;
@@ -1083,7 +1083,7 @@ static void draw_progress_line(Instance* iris, float y, float x0, float x1) {
 
     ImDrawList* dl = GetWindowDrawList();
 
-    float thickness = 2.0f * iris->ui.ui_scale;
+    float thickness = 2.0f * iris->settings.ui.scale;
 
     dl->AddRectFilled(ImVec2(x0, y), ImVec2(x1, y + 1.0f), GetColorU32(ImGuiCol_Border));
 
@@ -1131,7 +1131,7 @@ static bool primary_button(const char* label, ImVec2 size = ImVec2(0, 0)) {
 static void draw_empty_state(Instance* iris, const char* icon, const char* title, const char* text, bool show_add, bool show_settings) {
     using namespace ImGui;
 
-    float scale = iris->ui.ui_scale;
+    float scale = iris->settings.ui.scale;
     float width = std::min(GetContentRegionAvail().x, 440.0f * scale);
 
     ImVec2 avail = GetContentRegionAvail();
@@ -1238,7 +1238,7 @@ static int grid_size_step(float size) {
 static void draw_header(Instance* iris) {
     using namespace ImGui;
 
-    float scale = iris->ui.ui_scale;
+    float scale = iris->settings.ui.scale;
 
     ImGuiStyle& style = GetStyle();
 
@@ -1376,7 +1376,7 @@ static void draw_header(Instance* iris) {
 void show_library(Instance* iris) {
     using namespace ImGui;
 
-    float scale = iris->ui.ui_scale;
+    float scale = iris->settings.ui.scale;
 
     ImGuiViewport* viewport = GetMainViewport();
 

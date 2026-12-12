@@ -105,7 +105,7 @@ void Console::on_render() {
 
             Separator();
 
-            imgui::MenuItem(ICON_MS_TERMINAL " Mirror to system console", nullptr, &iris->log_to_console);
+            imgui::MenuItem(ICON_MS_TERMINAL " Mirror to system console", nullptr, &iris->settings.logging.to_console);
 
             ImGui::EndMenu();
         }

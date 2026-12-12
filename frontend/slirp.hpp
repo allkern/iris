@@ -42,6 +42,8 @@ struct Config {
     std::string gateway    = "10.0.2.2";
     std::string dhcp_start = "10.0.2.15";
     std::string nameserver = "10.0.2.3";
+
+    bool operator==(const Config&) const = default;
 };
 
 inline constexpr auto FIELD_NETWORK = 1 << 0;

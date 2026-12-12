@@ -70,7 +70,7 @@ static bool take(int index) {
 
 bool begin_bar(Instance* iris) {
     if (!NATIVE) {
-        if (iris->fullscreen || iris->no_decorations)
+        if (iris->settings.graphics.fullscreen || iris->settings.graphics.no_decorations)
             return false;
 
         ImGui::PushFont(iris->ui.font_icons);

@@ -244,7 +244,7 @@ static void enumerate(Instance* iris, FileExplorer* fe) {
     FileExplorerDevice hdd;
 
     hdd.kind = FE_DEV_HDD;
-    hdd.path = iris->paths.hdd_path;
+    hdd.path = iris->settings.paths.hdd_path;
     hdd.label = "HDD";
     hdd.live = iris->ps2 && iris->ps2->speed && iris->ps2->speed->ata;
     hdd.available = hdd.live || hdd.path.size();
@@ -254,7 +254,7 @@ static void enumerate(Instance* iris, FileExplorer* fe) {
     FileExplorerDevice xfrom;
 
     xfrom.kind = FE_DEV_XFROM;
-    xfrom.path = iris->paths.flash_path;
+    xfrom.path = iris->settings.paths.flash_path;
     xfrom.label = "Flash (XFROM)";
     xfrom.live = live_flash(iris) != nullptr;
     xfrom.available = xfrom.live || xfrom.path.size();

@@ -42,6 +42,16 @@ constexpr unsigned int g_default_vertex_shader_size = sizeof(g_default_vertex_sh
 
 namespace iris::render {
 
+static inline VkClearValue background_color(Instance* iris) {
+    VkClearValue value = {};
+
+    for (int i = 0; i < 4; i++) {
+        value.color.float32[i] = iris->settings.ui.background_color[i];
+    }
+
+    return value;
+}
+
 static int frame = 0;
 static constexpr uint32_t DESCRIPTOR_SET_RING_SIZE = 8;
 
@@ -192,10 +202,10 @@ static void update_descriptor_set(Instance* iris, VkDescriptorSet descriptor_set
 static inline VkDescriptorSet get_frame_shader_descriptor_set(Instance* iris, uint32_t pass_index);
 
 static inline VkSampler filter_sampler(Instance* iris) {
-    if (iris->filter == render::BILINEAR)
+    if (iris->settings.graphics.filter == render::BILINEAR)
         return iris->vk.sampler[render::SAMPLER_BILINEAR];
 
-    if (iris->filter == render::CUBIC && iris->vk.cubic_supported)
+    if (iris->settings.graphics.filter == render::CUBIC && iris->vk.cubic_supported)
         return iris->vk.sampler[render::SAMPLER_CUBIC];
 
     return iris->vk.sampler[render::SAMPLER_NEAREST];
@@ -360,8 +370,10 @@ static void render_fsr_pass(Instance* iris, VkCommandBuffer command_buffer, shad
     info.framebuffer = iris->vk.fsr_targets[index].framebuffer;
     info.renderArea.extent.width = iris->vk.fsr_width;
     info.renderArea.extent.height = iris->vk.fsr_height;
+    VkClearValue clear = background_color(iris);
+
     info.clearValueCount = 1;
-    info.pClearValues = &iris->vk.clear_value;
+    info.pClearValues = &clear;
 
     vkCmdBeginRenderPass(command_buffer, &info, VK_SUBPASS_CONTENTS_INLINE);
 
@@ -391,7 +403,7 @@ static void render_fsr_pass(Instance* iris, VkCommandBuffer command_buffer, shad
 }
 
 static bool fsr_wanted(Instance* iris) {
-    if (iris->filter != render::FSR)
+    if (iris->settings.graphics.filter != render::FSR)
         return false;
 
     if (iris->vk.image.format == VK_FORMAT_UNDEFINED)
@@ -464,7 +476,7 @@ bool init(Instance* iris) {
 
     gs::renderer::CreateInfo info = {};
 
-    info.backend = iris->renderer_backend;
+    info.backend = iris->settings.graphics.renderer_backend;
     info.gif = iris->ps2->gif;
     info.gs = iris->ps2->gs;
     info.instance = iris->vk.instance;
@@ -479,7 +491,7 @@ bool init(Instance* iris) {
 
     switch (info.backend) {
         case gs::renderer::BACKEND_HARDWARE: {
-            info.config = &iris->hardware_backend_config;
+            info.config = &iris->settings.graphics.hardware;
         } break;
     }
 
@@ -622,7 +634,7 @@ static inline VkDescriptorSet get_frame_shader_descriptor_set(Instance* iris, ui
 static inline void update_vertex_buffer(Instance* iris, VkCommandBuffer command_buffer) {
     SDL_Rect size, rect, display;
 
-    const int normalized_angle = ((iris->angle % 360) + 360) % 360;
+    const int normalized_angle = ((iris->settings.graphics.angle % 360) + 360) % 360;
     const bool swap_axes = normalized_angle == 90 || normalized_angle == 270;
 
     double aspect_ratio = gs::get_display_aspect(iris->ps2->gs);
@@ -643,16 +655,16 @@ static inline void update_vertex_buffer(Instance* iris, VkCommandBuffer command_
     display.h -= inset;
     display.y += inset;
 
-    if (!iris->fullscreen && !iris->no_decorations && iris->ui.show_status_bar) {
+    if (!iris->settings.graphics.fullscreen && !iris->settings.graphics.no_decorations && iris->ui.show_status_bar) {
         display.h -= iris->ui.menubar_height;
     }
 
     rect.w = iris->vk.image.width;
     rect.h = iris->vk.image.height;
 
-    float scale = iris->integer_scaling ? floorf(iris->scale) : iris->scale;
+    float scale = iris->settings.graphics.integer_scaling ? floorf(iris->settings.graphics.scale) : iris->settings.graphics.scale;
 
-    switch (iris->aspect_mode) {
+    switch (iris->settings.graphics.aspect_mode) {
         case render::NATIVE: {
             rect.w *= scale;
             rect.h *= scale;
@@ -692,7 +704,7 @@ static inline void update_vertex_buffer(Instance* iris, VkCommandBuffer command_
         } break;
     }
 
-    if (iris->aspect_mode != render::AUTO && iris->aspect_mode != render::STRETCH_KEEP && iris->aspect_mode != render::STRETCH) {
+    if (iris->settings.graphics.aspect_mode != render::AUTO && iris->settings.graphics.aspect_mode != render::STRETCH_KEEP && iris->settings.graphics.aspect_mode != render::STRETCH) {
         if (swap_axes) {
             std::swap(rect.w, rect.h);
         }
@@ -723,11 +735,11 @@ static inline void update_vertex_buffer(Instance* iris, VkCommandBuffer command_
         float u = uvs[i][0];
         float v = uvs[i][1];
 
-        if (iris->flip_x) {
+        if (iris->settings.graphics.flip_x) {
             u = 1.0f - u;
         }
 
-        if (iris->flip_y) {
+        if (iris->settings.graphics.flip_y) {
             v = 1.0f - v;
         }
 
@@ -848,8 +860,11 @@ void render_shader_passes(Instance* iris, VkCommandBuffer command_buffer, VkImag
         info.framebuffer = framebuffer;
         info.renderArea.extent.width = iris->vk.image.width;
         info.renderArea.extent.height = iris->vk.image.height;
+
+        VkClearValue clear = background_color(iris);
+
         info.clearValueCount = 1;
-        info.pClearValues = &iris->vk.clear_value;
+        info.pClearValues = &clear;
 
         VkDescriptorImageInfo image_info = {};
         image_info.imageLayout = VK_IMAGE_LAYOUT_READ_ONLY_OPTIMAL;
@@ -905,8 +920,8 @@ void render_shader_passes(Instance* iris, VkCommandBuffer command_buffer, VkImag
 }
 
 VkClearValue background(Instance* iris) {
-    if (!iris->no_decorations)
-        return iris->vk.clear_value;
+    if (!iris->settings.graphics.no_decorations)
+        return background_color(iris);
 
     VkClearValue black = {};
 
@@ -953,7 +968,7 @@ bool render_frame(Instance* iris, VkCommandBuffer command_buffer, VkFramebuffer 
     // Process shader passes here
     iris->vk.output_image = iris->vk.image;
 
-    if (iris->enable_shaders && iris->vk.output_image.view != VK_NULL_HANDLE) {
+    if (iris->settings.shaders.enabled && iris->vk.output_image.view != VK_NULL_HANDLE) {
         render_shader_passes(iris, command_buffer, iris->vk.output_image.view, iris->vk.output_image.image);
     }
 
@@ -1032,7 +1047,7 @@ bool render_frame(Instance* iris, VkCommandBuffer command_buffer, VkFramebuffer 
 }
 
 void switch_backend(Instance* iris, int backend) {
-    if (iris->renderer_backend == backend)
+    if (iris->settings.graphics.renderer_backend == backend)
         return;
 
     if (iris->ui.loading_file_active) {
@@ -1064,14 +1079,14 @@ void switch_backend(Instance* iris, int backend) {
 
     switch (info.backend) {
         case gs::renderer::BACKEND_HARDWARE: {
-            info.config = &iris->hardware_backend_config;
+            info.config = &iris->settings.graphics.hardware;
         } break;
     }
 
     if (!gs::renderer::init(iris->renderer, info)) {
         iris_error(&iris->log.render, "Failed to initialize renderer backend");
     } else {
-        iris->renderer_backend = backend;
+        iris->settings.graphics.renderer_backend = backend;
     }
 }
 
@@ -1135,9 +1150,9 @@ void gs_dump_tick(Instance* iris) {
 }
 
 void refresh(Instance* iris) {
-    switch (iris->renderer_backend) {
+    switch (iris->settings.graphics.renderer_backend) {
         case gs::renderer::BACKEND_HARDWARE: {
-            gs::renderer::set_config(iris->renderer, &iris->hardware_backend_config);
+            gs::renderer::set_config(iris->renderer, &iris->settings.graphics.hardware);
         } break;
     }
 

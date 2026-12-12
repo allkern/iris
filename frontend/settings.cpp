@@ -103,43 +103,43 @@ bool parse_toml_settings(Instance* iris, bool reset) {
     }
 
     auto paths = tbl["paths"];
-    iris->paths.bios_path = paths["bios_path"].value_or("");
+    iris->settings.paths.bios_path = paths["bios_path"].value_or("");
 
     for (int i = 0; i < emu::ARCADE_BIOS_COUNT; i++) {
-        iris->paths.arcade_bios_paths[i] = paths[emu::get_arcade_bios_key(i)].value_or("");
+        iris->settings.paths.arcade_bios_paths[i] = paths[emu::get_arcade_bios_key(i)].value_or("");
     }
 
-    iris->paths.rom1_path = paths["rom1_path"].value_or("");
-    iris->paths.rom2_path = paths["rom2_path"].value_or("");
-    iris->paths.nvram_path = paths["nvram_path"].value_or("");
+    iris->settings.paths.rom1_path = paths["rom1_path"].value_or("");
+    iris->settings.paths.rom2_path = paths["rom2_path"].value_or("");
+    iris->settings.paths.nvram_path = paths["nvram_path"].value_or("");
     iris->paths.mcd0_path = paths["mcd0_path"].value_or("");
     iris->paths.mcd1_path = paths["mcd1_path"].value_or("");
     iris->paths.snap_path = paths["snap_path"].value_or("snap");
-    iris->paths.flash_path = paths["flash_path"].value_or("");
-    iris->paths.gcdb_path = paths["gcdb_path"].value_or("");
-    iris->paths.hdd_path = paths["hdd_path"].value_or("");
-    iris->paths.auto_paths = paths["auto"].value_or(true);
-    iris->paths.log_path = paths["log_path"].value_or("");
+    iris->settings.paths.flash_path = paths["flash_path"].value_or("");
+    iris->settings.input.gcdb_path = paths["gcdb_path"].value_or("");
+    iris->settings.paths.hdd_path = paths["hdd_path"].value_or("");
+    iris->settings.paths.auto_paths = paths["auto"].value_or(true);
+    iris->settings.logging.path = paths["log_path"].value_or("");
     iris->paths.hdd_id_path = paths["hdd_id_path"].value_or("");
     iris->paths.dongle_black_path = paths["dongle_black_path"].value_or("");
     iris->paths.dongle_white_path = paths["dongle_white_path"].value_or("");
-    iris->paths.mecha_civ_path = paths["mecha_civ_path"].value_or("");
-    iris->paths.mecha_cks_path = paths["mecha_cks_path"].value_or("");
-    iris->paths.mecha_eks_path = paths["mecha_eks_path"].value_or("");
-    iris->paths.mecha_kek_path = paths["mecha_kek_path"].value_or("");
-    iris->paths.mecha_kelf_kbit_path = paths["mecha_kelf_kbit_path"].value_or("");
-    iris->paths.mecha_kelf_kc_path = paths["mecha_kelf_kc_path"].value_or("");
-    iris->paths.modchip_flash_path = paths["modchip_flash_path"].value_or("");
-    iris->paths.wega_nand_paths[0] = paths["wega_nand1_path"].value_or("");
-    iris->paths.wega_nand_paths[1] = paths["wega_nand2_path"].value_or("");
+    iris->settings.magicgate.civ_path = paths["mecha_civ_path"].value_or("");
+    iris->settings.magicgate.cks_path = paths["mecha_cks_path"].value_or("");
+    iris->settings.magicgate.eks_path = paths["mecha_eks_path"].value_or("");
+    iris->settings.magicgate.kek_path = paths["mecha_kek_path"].value_or("");
+    iris->settings.magicgate.kelf_kbit_path = paths["mecha_kelf_kbit_path"].value_or("");
+    iris->settings.magicgate.kelf_kc_path = paths["mecha_kelf_kc_path"].value_or("");
+    iris->settings.modchip.flash_path = paths["modchip_flash_path"].value_or("");
+    iris->settings.paths.wega_nand_paths[0] = paths["wega_nand1_path"].value_or("");
+    iris->settings.paths.wega_nand_paths[1] = paths["wega_nand2_path"].value_or("");
 
-    if (iris->paths.log_path.empty())
-        iris->paths.log_path = iris->paths.pref_path + "iris.log";
+    if (iris->settings.logging.path.empty())
+        iris->settings.logging.path = iris->paths.pref_path + "iris.log";
 
     auto library = tbl["library"];
-    iris->library.recursive = library["recursive"].value_or(true);
-    iris->library.show_on_startup = library["show_on_startup"].value_or(true);
-    iris->library.download_covers = library["download_covers"].value_or(true);
+    iris->settings.library.recursive = library["recursive"].value_or(true);
+    iris->settings.library.show_on_startup = library["show_on_startup"].value_or(true);
+    iris->settings.library.download_covers = library["download_covers"].value_or(true);
     iris->library.view = library["view"].value_or((int)library::VIEW_LIST);
     iris->library.grid_size = library["grid_size"].value_or(180.0f);
     iris->library.sort = library["sort"].value_or((int)library::SORT_TITLE);
@@ -155,15 +155,15 @@ bool parse_toml_settings(Instance* iris, bool reset) {
     }
 
     auto updates = tbl["updates"];
-    iris->updates.check_on_startup = updates["check_on_startup"].value_or(true);
+    iris->settings.updates.check_on_startup = updates["check_on_startup"].value_or(true);
     iris->updates.skipped_version = updates["skipped_version"].value_or("");
     iris->updates.previous_version = updates["previous_version"].value_or("");
 
     auto host = tbl["host"];
-    iris->paths.host_path = host["path"].value_or("");
-    iris->paths.host_from_elf = host["from_elf"].value_or(false);
+    iris->settings.devices.host_path = host["path"].value_or("");
+    iris->settings.devices.host_from_elf = host["from_elf"].value_or(false);
 
-    iris->paths.device_maps.clear();
+    iris->settings.devices.maps.clear();
 
     if (auto devices = tbl["devices"].as_table()) {
         for (auto&& [key, value] : *devices) {
@@ -175,38 +175,38 @@ bool parse_toml_settings(Instance* iris, bool reset) {
                 continue;
 
             if (device == "host") {
-                if (iris->paths.host_path.empty())
-                    iris->paths.host_path = *path;
+                if (iris->settings.devices.host_path.empty())
+                    iris->settings.devices.host_path = *path;
 
                 continue;
             }
 
-            iris->paths.device_maps.emplace_back(device, *path);
+            iris->settings.devices.maps.emplace_back(device, *path);
         }
     }
 
     auto window = tbl["window"];
     iris->window_width = window["window_width"].value_or(960);
     iris->window_height = window["window_height"].value_or(720);
-    iris->fullscreen = window["fullscreen"].value_or(0);
+    iris->settings.graphics.fullscreen = window["fullscreen"].value_or(0);
 
     auto display = tbl["display"];
-    iris->aspect_mode = display["aspect_mode"].value_or(render::AUTO);
-    iris->filter = display["filter"].value_or(render::BILINEAR);
+    iris->settings.graphics.aspect_mode = display["aspect_mode"].value_or(render::AUTO);
+    iris->settings.graphics.filter = display["filter"].value_or(render::BILINEAR);
     iris->fsr_sharpness = display["fsr_sharpness"].value_or(0.25f);
-    iris->integer_scaling = display["integer_scaling"].value_or(false);
-    iris->scale = display["scale"].value_or(1.5f);
-    iris->renderer_backend = display["renderer"].value_or(gs::renderer::BACKEND_HARDWARE);
+    iris->settings.graphics.integer_scaling = display["integer_scaling"].value_or(false);
+    iris->settings.graphics.scale = display["scale"].value_or(1.5f);
+    iris->settings.graphics.renderer_backend = display["renderer"].value_or(gs::renderer::BACKEND_HARDWARE);
     iris->window_width = display["window_width"].value_or(960);
     iris->window_height = display["window_height"].value_or(720);
     iris->ui.menubar_height = display["menubar_height"].value_or(0);
-    iris->angle = display["angle"].value_or(0);
-    iris->flip_x = display["flip_x"].value_or(false);
-    iris->flip_y = display["flip_y"].value_or(false);
-    iris->present_mode = display["present_mode"].value_or(render::FPS_60);
-    iris->frame_pacing = display["frame_pacing"].value_or(render::PACING_STEADY);
-    iris->no_decorations = display["no_decorations"].value_or(false);
-    iris->remember_window_size = display["remember_window_size"].value_or(false);
+    iris->settings.graphics.angle = display["angle"].value_or(0);
+    iris->settings.graphics.flip_x = display["flip_x"].value_or(false);
+    iris->settings.graphics.flip_y = display["flip_y"].value_or(false);
+    iris->settings.graphics.present_mode = display["present_mode"].value_or(render::FPS_60);
+    iris->settings.graphics.frame_pacing = display["frame_pacing"].value_or(render::PACING_STEADY);
+    iris->settings.graphics.no_decorations = display["no_decorations"].value_or(false);
+    iris->settings.graphics.remember_window_size = display["remember_window_size"].value_or(false);
 
     auto audio = tbl["audio"];
     iris->audio.mute = audio["mute"].value_or(false);
@@ -217,10 +217,10 @@ bool parse_toml_settings(Instance* iris, bool reset) {
     iris->ui.show_status_bar = debugger["show_status_bar"].value_or(true);
     iris->ui.show_overlay = debugger["show_overlay"].value_or(false);
     iris->ui.show_imgui_demo = debugger["show_imgui_demo"].value_or(false);
-    iris->skip_fmv = debugger["skip_fmv"].value_or(false);
-    iris->timescale = debugger["timescale"].value_or(1);
-    iris->log_to_console = debugger["log_to_console"].value_or(true);
-    iris->log_to_file = debugger["log_to_file"].value_or(true);
+    iris->settings.system.skip_fmv = debugger["skip_fmv"].value_or(false);
+    iris->settings.system.timescale = debugger["timescale"].value_or(1);
+    iris->settings.logging.to_console = debugger["log_to_console"].value_or(true);
+    iris->settings.logging.to_file = debugger["log_to_file"].value_or(true);
     iris->log_level = log_level_from_name(debugger["log_level"].value_or(std::string("info")));
 
     for (Applet* a : iris->applets.all) {
@@ -256,8 +256,8 @@ bool parse_toml_settings(Instance* iris, bool reset) {
     fe.last_device = debugger["fe_last_device"].value_or("");
 
     auto input = tbl["input"];
-    iris->input.arcade_pointer_grab = input["arcade_pointer_grab"].value_or(false);
-    iris->input.pointer_sensitivity = std::clamp(input["pointer_sensitivity"].value_or(1.0f), 0.1f, 4.0f);
+    iris->settings.input.arcade_pointer_grab = input["arcade_pointer_grab"].value_or(false);
+    iris->settings.input.pointer_sensitivity = std::clamp(input["pointer_sensitivity"].value_or(1.0f), 0.1f, 4.0f);
 
     auto usb = tbl["usb"];
     iris->input.usb_devices[0] = usb["port1_device"].value_or(usb::USB_DEVICE_NONE);
@@ -266,141 +266,141 @@ bool parse_toml_settings(Instance* iris, bool reset) {
     iris->input.usb_msd_paths[1] = usb["port2_msd_image"].value_or("");
 
     auto system = tbl["system"];
-    iris->system = system["model"].value_or(ps2::AUTO);
-    iris->autostart = system["autostart"].value_or(true);
+    iris->settings.system.model = system["model"].value_or(ps2::AUTO);
+    iris->settings.system.autostart = system["autostart"].value_or(true);
     iris->vu_engine[0] = system["vu0_engine"].value_or((int)vu::VU_ENGINE_JIT);
     iris->vu_engine[1] = system["vu1_engine"].value_or((int)vu::VU_ENGINE_JIT);
     iris->vu_jit_threshold = system["vu_jit_threshold"].value_or(200);
-    iris->frame_pipelining = system["frame_pipelining"].value_or(true);
-    iris->cache_arcade_files = system["cache_arcade_files"].value_or(false);
-    iris->arcade_dongle_boot = system["arcade_dongle_boot"].value_or(true);
-    iris->enable_patches = system["enable_patches"].value_or(true);
-    iris->apply_patches_on_insert = system["apply_patches_on_insert"].value_or(true);
-    iris->system_2x6_rgb_level = system["system_2x6_rgb_level"].value_or(false);
-    iris->system_2x6_monitor_frequency = system["system_2x6_monitor_frequency"].value_or(false);
-    iris->system_2x6_video_sync = system["system_2x6_video_sync"].value_or(false);
-    iris->enable_magicgate = system["enable_magicgate"].value_or(true);
-    iris->enable_modchip = system["enable_modchip"].value_or(false);
-    iris->emulate_mmu = system["emulate_mmu"].value_or(false);
+    iris->settings.system.frame_pipelining = system["frame_pipelining"].value_or(true);
+    iris->settings.arcade.cache_files = system["cache_arcade_files"].value_or(false);
+    iris->settings.arcade.dongle_boot = system["arcade_dongle_boot"].value_or(true);
+    iris->settings.system.enable_patches = system["enable_patches"].value_or(true);
+    iris->settings.system.apply_patches_on_insert = system["apply_patches_on_insert"].value_or(true);
+    iris->settings.arcade.rgb_level = system["system_2x6_rgb_level"].value_or(false);
+    iris->settings.arcade.monitor_frequency = system["system_2x6_monitor_frequency"].value_or(false);
+    iris->settings.arcade.video_sync = system["system_2x6_video_sync"].value_or(false);
+    iris->settings.magicgate.enabled = system["enable_magicgate"].value_or(true);
+    iris->settings.modchip.enabled = system["enable_modchip"].value_or(false);
+    iris->settings.system.emulate_mmu = system["emulate_mmu"].value_or(false);
     iris->p2io_input_type = system["p2io_input_type"].value_or(kp2::p2io::INPUT_THRILL_DRIVE);
-    iris->video_mode = system["video_mode"].value_or((int)gs::VIDEO_MODE_AUTO);
+    iris->settings.system.video_mode = system["video_mode"].value_or((int)gs::VIDEO_MODE_AUTO);
 
     toml::array* mac_array = system["mac_address"].as_array();
 
     if (mac_array && mac_array->size() == 6) {
         for (int i = 0; i < 6; i++) {
-            iris->mac_address[i] = static_cast<uint8_t>(mac_array->at(i).as_integer()->get());
+            iris->settings.network.mac_address[i] = static_cast<uint8_t>(mac_array->at(i).as_integer()->get());
         }
     } else {
-        iris->mac_address[0] = 0x00;
-        iris->mac_address[1] = 0x04;
-        iris->mac_address[2] = 0x1F;
-        iris->mac_address[3] = 0x82;
-        iris->mac_address[4] = 0x30;
-        iris->mac_address[5] = 0x31;
+        iris->settings.network.mac_address[0] = 0x00;
+        iris->settings.network.mac_address[1] = 0x04;
+        iris->settings.network.mac_address[2] = 0x1F;
+        iris->settings.network.mac_address[3] = 0x82;
+        iris->settings.network.mac_address[4] = 0x30;
+        iris->settings.network.mac_address[5] = 0x31;
     }
 
     auto network = tbl["network"];
-    iris->slirp_config.enabled = network["enabled"].value_or(true);
-    iris->slirp_config.network = network["network"].value_or("10.0.2.0");
-    iris->slirp_config.netmask = network["netmask"].value_or("255.255.255.0");
-    iris->slirp_config.gateway = network["gateway"].value_or("10.0.2.2");
-    iris->slirp_config.dhcp_start = network["dhcp_start"].value_or("10.0.2.15");
-    iris->slirp_config.nameserver = network["nameserver"].value_or("10.0.2.3");
+    iris->settings.network.slirp.enabled = network["enabled"].value_or(true);
+    iris->settings.network.slirp.network = network["network"].value_or("10.0.2.0");
+    iris->settings.network.slirp.netmask = network["netmask"].value_or("255.255.255.0");
+    iris->settings.network.slirp.gateway = network["gateway"].value_or("10.0.2.2");
+    iris->settings.network.slirp.dhcp_start = network["dhcp_start"].value_or("10.0.2.15");
+    iris->settings.network.slirp.nameserver = network["nameserver"].value_or("10.0.2.3");
 
     auto screenshots = tbl["screenshots"];
-    iris->screenshot_format = screenshots["format"].value_or(render::PNG);
-    iris->screenshot_jpg_quality_mode = screenshots["jpg_quality_mode"].value_or(render::MAXIMUM);
-    iris->screenshot_jpg_quality = screenshots["jpg_quality"].value_or(50);
-    iris->screenshot_mode = screenshots["mode"].value_or(render::INTERNAL);
-    iris->screenshot_shader_processing = screenshots["shader_processing"].value_or(false);
+    iris->settings.screenshots.format = screenshots["format"].value_or(render::PNG);
+    iris->settings.screenshots.jpg_quality_mode = screenshots["jpg_quality_mode"].value_or(render::MAXIMUM);
+    iris->settings.screenshots.jpg_quality = screenshots["jpg_quality"].value_or(50);
+    iris->settings.screenshots.mode = screenshots["mode"].value_or(render::INTERNAL);
+    iris->settings.screenshots.shader_processing = screenshots["shader_processing"].value_or(false);
 
     auto hardware = tbl["hardware"];
 
     if (hardware["internal_resolution"]) {
-        iris->hardware_backend_config.internal_resolution = hardware["internal_resolution"].value_or(0);
-        iris->hardware_backend_config.ssaa = hardware["ssaa"].value_or(false);
+        iris->settings.graphics.hardware.internal_resolution = hardware["internal_resolution"].value_or(0);
+        iris->settings.graphics.hardware.ssaa = hardware["ssaa"].value_or(false);
     } else {
         int legacy_super_sampling = hardware["super_sampling"].value_or(0);
         bool legacy_quad_scanout = hardware["quad_resolution_scanout"].value_or(false);
 
         switch (legacy_super_sampling) {
             case 1: {
-                iris->hardware_backend_config.internal_resolution = 0;
-                iris->hardware_backend_config.ssaa = true;
+                iris->settings.graphics.hardware.internal_resolution = 0;
+                iris->settings.graphics.hardware.ssaa = true;
             } break;
 
             case 2: {
-                iris->hardware_backend_config.internal_resolution = 1;
-                iris->hardware_backend_config.ssaa = false;
+                iris->settings.graphics.hardware.internal_resolution = 1;
+                iris->settings.graphics.hardware.ssaa = false;
             } break;
 
             case 3: {
-                iris->hardware_backend_config.internal_resolution = 1;
-                iris->hardware_backend_config.ssaa = true;
+                iris->settings.graphics.hardware.internal_resolution = 1;
+                iris->settings.graphics.hardware.ssaa = true;
             } break;
 
             case 4: {
-                iris->hardware_backend_config.internal_resolution = legacy_quad_scanout ? 2 : 1;
-                iris->hardware_backend_config.ssaa = !legacy_quad_scanout;
+                iris->settings.graphics.hardware.internal_resolution = legacy_quad_scanout ? 2 : 1;
+                iris->settings.graphics.hardware.ssaa = !legacy_quad_scanout;
             } break;
 
             default: {
-                iris->hardware_backend_config.internal_resolution = 0;
-                iris->hardware_backend_config.ssaa = false;
+                iris->settings.graphics.hardware.internal_resolution = 0;
+                iris->settings.graphics.hardware.ssaa = false;
             } break;
         }
     }
 
-    iris->hardware_backend_config.upscale_2d = hardware["upscale_2d"].value_or(hardware["super_sampled_quads"].value_or(false));
-    iris->hardware_backend_config.color_depth = hardware["color_depth"].value_or(0);
-    iris->hardware_backend_config.force_progressive = hardware["force_progressive"].value_or(false);
-    iris->hardware_backend_config.overscan = hardware["overscan"].value_or(false);
-    iris->hardware_backend_config.crtc_offsets = hardware["crtc_offsets"].value_or(false);
-    iris->hardware_backend_config.disable_mipmaps = hardware["disable_mipmaps"].value_or(false);
-    iris->hardware_backend_config.unsynced_readbacks = hardware["unsynced_readbacks"].value_or(false);
-    iris->hardware_backend_config.backbuffer_promotion = hardware["backbuffer_promotion"].value_or(false);
-    iris->hardware_backend_config.allow_blend_demote = hardware["allow_blend_demote"].value_or(false);
-    iris->hardware_backend_config.enable_analog_video = hardware["enable_analog_video"].value_or(false);
-    iris->hardware_backend_config.analog_cable = hardware["analog_cable"].value_or(0);
-    iris->hardware_backend_config.analog_system = hardware["analog_system"].value_or((int)gs::VIDEO_MODE_AUTO);
-    iris->hardware_backend_config.line_comb = hardware["line_comb"].value_or(false);
-    iris->hardware_backend_config.skip_notch = hardware["skip_notch"].value_or(false);
-    iris->hardware_backend_config.invert_fields = hardware["invert_fields"].value_or(false);
+    iris->settings.graphics.hardware.upscale_2d = hardware["upscale_2d"].value_or(hardware["super_sampled_quads"].value_or(false));
+    iris->settings.graphics.hardware.color_depth = hardware["color_depth"].value_or(0);
+    iris->settings.graphics.hardware.force_progressive = hardware["force_progressive"].value_or(false);
+    iris->settings.graphics.hardware.overscan = hardware["overscan"].value_or(false);
+    iris->settings.graphics.hardware.crtc_offsets = hardware["crtc_offsets"].value_or(false);
+    iris->settings.graphics.hardware.disable_mipmaps = hardware["disable_mipmaps"].value_or(false);
+    iris->settings.graphics.hardware.unsynced_readbacks = hardware["unsynced_readbacks"].value_or(false);
+    iris->settings.graphics.hardware.backbuffer_promotion = hardware["backbuffer_promotion"].value_or(false);
+    iris->settings.graphics.hardware.allow_blend_demote = hardware["allow_blend_demote"].value_or(false);
+    iris->settings.graphics.hardware.enable_analog_video = hardware["enable_analog_video"].value_or(false);
+    iris->settings.graphics.hardware.analog_cable = hardware["analog_cable"].value_or(0);
+    iris->settings.graphics.hardware.analog_system = hardware["analog_system"].value_or((int)gs::VIDEO_MODE_AUTO);
+    iris->settings.graphics.hardware.line_comb = hardware["line_comb"].value_or(false);
+    iris->settings.graphics.hardware.skip_notch = hardware["skip_notch"].value_or(false);
+    iris->settings.graphics.hardware.invert_fields = hardware["invert_fields"].value_or(false);
 
     auto vulkan = tbl["vulkan"];
-    iris->vk.vulkan_physical_device = vulkan["physical_device"].value_or(-1);
-    iris->vk.vulkan_enable_validation_layers = vulkan["enable_validation_layers"].value_or(false);
+    iris->settings.vulkan.physical_device = vulkan["physical_device"].value_or(-1);
+    iris->settings.vulkan.enable_validation_layers = vulkan["enable_validation_layers"].value_or(false);
 
     auto ui = tbl["ui"];
-    iris->ui.theme = ui["theme"].value_or(imgui::GRANITE_NEO);
-    iris->ui.codeview_font_scale = ui["codeview_font_scale"].value_or(1.0f);
-    iris->ui.codeview_color_scheme = ui["codeview_color_scheme"].value_or(imgui::CodeviewColorScheme::SOLARIZED_DARK);
-    iris->ui.codeview_use_theme_background = ui["codeview_use_theme_background"].value_or(true);
-    iris->ui.ui_scale = ui["scale"].value_or(1.0f);
-    iris->ui.imgui_enable_viewports = ui["enable_viewports"].value_or(true);
-    iris->ui.confirm_exit = ui["confirm_exit"].value_or(true);
-    iris->ui.warn_unknown_files = ui["warn_unknown_files"].value_or(true);
+    iris->settings.ui.theme = ui["theme"].value_or(imgui::GRANITE_NEO);
+    iris->settings.ui.codeview_font_scale = ui["codeview_font_scale"].value_or(1.0f);
+    iris->settings.ui.codeview_color_scheme = ui["codeview_color_scheme"].value_or(imgui::CodeviewColorScheme::SOLARIZED_DARK);
+    iris->settings.ui.codeview_use_theme_background = ui["codeview_use_theme_background"].value_or(true);
+    iris->settings.ui.scale = ui["scale"].value_or(1.0f);
+    iris->settings.ui.enable_viewports = ui["enable_viewports"].value_or(true);
+    iris->settings.ui.confirm_exit = ui["confirm_exit"].value_or(true);
+    iris->settings.ui.warn_unknown_files = ui["warn_unknown_files"].value_or(true);
 
     toml::array* bgcolor = tbl["ui"]["bgcolor"].as_array();
 
     if (bgcolor && bgcolor->size() == 3) {
-        iris->vk.clear_value.color.float32[0] = (float)bgcolor->at(0).as_floating_point()->get();
-        iris->vk.clear_value.color.float32[1] = (float)bgcolor->at(1).as_floating_point()->get();
-        iris->vk.clear_value.color.float32[2] = (float)bgcolor->at(2).as_floating_point()->get();
+        iris->settings.ui.background_color[0] = (float)bgcolor->at(0).as_floating_point()->get();
+        iris->settings.ui.background_color[1] = (float)bgcolor->at(1).as_floating_point()->get();
+        iris->settings.ui.background_color[2] = (float)bgcolor->at(2).as_floating_point()->get();
     } else {
-        iris->vk.clear_value.color.float32[0] = 11 / 255.0f;
-        iris->vk.clear_value.color.float32[1] = 11 / 255.0f;
-        iris->vk.clear_value.color.float32[2] = 13 / 255.0f;
+        iris->settings.ui.background_color[0] = 11 / 255.0f;
+        iris->settings.ui.background_color[1] = 11 / 255.0f;
+        iris->settings.ui.background_color[2] = 13 / 255.0f;
     }
 
 #ifdef _WIN32
-    iris->windows_titlebar_style = tbl["ui"]["windows_titlebar_style"].value_or(IRIS_TITLEBAR_SEAMLESS);
-    iris->windows_enable_borders = tbl["ui"]["windows_enable_borders"].value_or(true);
+    iris->settings.ui.windows_titlebar_style = tbl["ui"]["windows_titlebar_style"].value_or(IRIS_TITLEBAR_SEAMLESS);
+    iris->settings.ui.windows_enable_borders = tbl["ui"]["windows_enable_borders"].value_or(true);
 #endif
 
 #ifdef IRIS_HAS_DARK_TITLEBAR
-    iris->dark_titlebar = tbl["ui"]["dark_titlebar"].value_or(tbl["ui"]["windows_dark_mode"].value_or(true));
+    iris->settings.ui.dark_titlebar = tbl["ui"]["dark_titlebar"].value_or(tbl["ui"]["windows_dark_mode"].value_or(true));
 #endif
 
     toml::array* recents = tbl["recents"]["array"].as_array();
@@ -428,7 +428,7 @@ bool parse_toml_settings(Instance* iris, bool reset) {
     }
 
     toml::array* shaders = tbl["shaders"]["array"].as_array();
-    iris->enable_shaders = tbl["shaders"]["enable"].value_or(false);
+    iris->settings.shaders.enabled = tbl["shaders"]["enable"].value_or(false);
 
     if (shaders) {
         for (int i = 0; i < shaders->size(); i++)
@@ -478,19 +478,19 @@ void apply_card_magicgate(Instance* iris, int slot) {
     if (slot < 0 || slot >= 2 || !iris->input.mcd[slot])
         return;
 
-    dev::mcd::set_magicgate(iris->input.mcd[slot], iris->enable_magicgate, mg_card_key_source(iris, slot),
+    dev::mcd::set_magicgate(iris->input.mcd[slot], iris->settings.magicgate.enabled, mg_card_key_source(iris, slot),
         cdvd::mg_challenge_iv(iris->ps2->cdvd), iris->paths.mecha_card_id_path.c_str());
 }
 
 void apply_mg_keys(Instance* iris) {
     cdvd::Cdvd* cdvd = iris->ps2->cdvd;
 
-    cdvd::load_mg_key(cdvd, mg::KEY_CHALLENGE_IV, iris->paths.mecha_civ_path.c_str());
-    cdvd::load_mg_key(cdvd, mg::KEY_CARD_KEY_STORE, iris->paths.mecha_cks_path.c_str());
-    cdvd::load_mg_key(cdvd, mg::KEY_ENCRYPTED_KEY_STORE, iris->paths.mecha_eks_path.c_str());
-    cdvd::load_mg_key(cdvd, mg::KEY_STORE_KEY, iris->paths.mecha_kek_path.c_str());
-    cdvd::load_mg_key(cdvd, mg::KEY_ARCADE_KELF_KBIT, iris->paths.mecha_kelf_kbit_path.c_str());
-    cdvd::load_mg_key(cdvd, mg::KEY_ARCADE_KELF_KC, iris->paths.mecha_kelf_kc_path.c_str());
+    cdvd::load_mg_key(cdvd, mg::KEY_CHALLENGE_IV, iris->settings.magicgate.civ_path.c_str());
+    cdvd::load_mg_key(cdvd, mg::KEY_CARD_KEY_STORE, iris->settings.magicgate.cks_path.c_str());
+    cdvd::load_mg_key(cdvd, mg::KEY_ENCRYPTED_KEY_STORE, iris->settings.magicgate.eks_path.c_str());
+    cdvd::load_mg_key(cdvd, mg::KEY_STORE_KEY, iris->settings.magicgate.kek_path.c_str());
+    cdvd::load_mg_key(cdvd, mg::KEY_ARCADE_KELF_KBIT, iris->settings.magicgate.kelf_kbit_path.c_str());
+    cdvd::load_mg_key(cdvd, mg::KEY_ARCADE_KELF_KC, iris->settings.magicgate.kelf_kc_path.c_str());
 
     int mode = mg_mode_for_system(iris->ps2->detected_system);
 
@@ -508,15 +508,15 @@ void apply_arcade_dip_switches(Instance* iris) {
 
     uint8_t dip = 0;
 
-    if (iris->system_2x6_rgb_level) dip |= s2x6::acjv::DIP_VIDEO_VOLTAGE;
-    if (iris->system_2x6_monitor_frequency) dip |= s2x6::acjv::DIP_MONITOR_FREQUENCY;
-    if (iris->system_2x6_video_sync) dip |= s2x6::acjv::DIP_VIDEO_SYNC;
+    if (iris->settings.arcade.rgb_level) dip |= s2x6::acjv::DIP_VIDEO_VOLTAGE;
+    if (iris->settings.arcade.monitor_frequency) dip |= s2x6::acjv::DIP_MONITOR_FREQUENCY;
+    if (iris->settings.arcade.video_sync) dip |= s2x6::acjv::DIP_VIDEO_SYNC;
 
     s2x6::acjv::set_dip_switches(iris->ps2->s2x6_acjv, dip);
 }
 
 void apply_magicgate(Instance* iris) {
-    cdvd::set_mg_enabled(iris->ps2->cdvd, iris->enable_magicgate);
+    cdvd::set_mg_enabled(iris->ps2->cdvd, iris->settings.magicgate.enabled);
 
     for (int i = 0; i < 2; i++) {
         apply_card_magicgate(iris, i);
@@ -524,7 +524,7 @@ void apply_magicgate(Instance* iris) {
 }
 
 void apply_modchip(Instance* iris) {
-    const char* path = iris->enable_modchip ? iris->paths.modchip_flash_path.c_str() : "";
+    const char* path = iris->settings.modchip.enabled ? iris->settings.modchip.flash_path.c_str() : "";
 
     ps2::set_modchip(iris->ps2, path);
 }
@@ -543,8 +543,8 @@ void apply_wega(Instance* iris) {
         return;
     }
 
-    const std::string& nand1 = iris->paths.wega_nand_paths[0];
-    const std::string& nand2 = iris->paths.wega_nand_paths[1];
+    const std::string& nand1 = iris->settings.paths.wega_nand_paths[0];
+    const std::string& nand2 = iris->settings.paths.wega_nand_paths[1];
 
     if (nand1.empty() || nand2.empty()) {
         iris_warning(&iris->log.wega, "No SF board NAND dumps set, the EE/GS board has nothing to run");
@@ -576,11 +576,11 @@ void apply_wega(Instance* iris) {
 void apply_device_maps(Instance* iris) {
     ps2::iop_clear_device_maps(iris->ps2);
 
-    const std::string& host = iris->paths.host_from_elf ? iris->paths.host_elf_dir : iris->paths.host_path;
+    const std::string& host = iris->settings.devices.host_from_elf ? iris->paths.host_elf_dir : iris->settings.devices.host_path;
 
     ps2::iop_map_device(iris->ps2, "host", host.c_str());
 
-    for (const auto& p : iris->paths.device_maps) {
+    for (const auto& p : iris->settings.devices.maps) {
         const std::string& device = p.first;
         const std::string& path = p.second;
 
@@ -605,8 +605,8 @@ bool init(Instance* iris) {
     if (iris->cli.reset_settings)
         save(iris);
 
-    ps2::set_system(iris->ps2, iris->system);
-    gs::set_forced_video_mode(iris->ps2->gs, iris->video_mode);
+    ps2::set_system(iris->ps2, iris->settings.system.model);
+    gs::set_forced_video_mode(iris->ps2->gs, iris->settings.system.video_mode);
 
     if (!emu::load_rom_files(iris))
         iris->applets.bios_setting.show();
@@ -619,7 +619,7 @@ bool init(Instance* iris) {
     if (iris->paths.mcd1_path.size())
         emu::attach_memory_card(iris, 1, iris->paths.mcd1_path.c_str());
 
-    ps2::set_timescale(iris->ps2, iris->timescale);
+    ps2::set_timescale(iris->ps2, iris->settings.system.timescale);
 
     iris->ps2->vu0->engine = iris->vu_engine[0];
     iris->ps2->vu1->engine = iris->vu_engine[1];
@@ -632,15 +632,15 @@ bool init(Instance* iris) {
 
     apply_device_maps(iris);
 
-    ee::set_fmv_skip(iris->ps2->ee, iris->skip_fmv);
-    ee::set_mmu(iris->ps2->ee, iris->emulate_mmu);
+    ee::set_fmv_skip(iris->ps2->ee, iris->settings.system.skip_fmv);
+    ee::set_mmu(iris->ps2->ee, iris->settings.system.emulate_mmu);
 
-    speed::load_flash(iris->ps2->speed, iris->paths.flash_path.c_str());
-    speed::load_hdd(iris->ps2->speed, iris->paths.hdd_path.c_str());
+    speed::load_flash(iris->ps2->speed, iris->settings.paths.flash_path.c_str());
+    speed::load_hdd(iris->ps2->speed, iris->settings.paths.hdd_path.c_str());
     speed::load_hdd_id(iris->ps2->speed, iris->paths.hdd_id_path.c_str());
-    speed::set_mac_address(iris->ps2->speed, iris->mac_address);
+    speed::set_mac_address(iris->ps2->speed, iris->settings.network.mac_address);
 
-    slirp::start(iris->ps2->speed->smap, iris->slirp_config, &iris->log.slirp);
+    slirp::start(iris->ps2->speed->smap, iris->settings.network.slirp, &iris->log.slirp);
 
     for (int i = 0; i < 2; i++) {
         if (iris->input.usb_msd_paths[i].size())
@@ -681,48 +681,48 @@ void save(Instance* iris) {
 
     auto tbl = toml::table {
         { "system", toml::table {
-            { "model", iris->system },
+            { "model", iris->settings.system.model },
             { "mac_address", toml::array {
-                iris->mac_address[0],
-                iris->mac_address[1],
-                iris->mac_address[2],
-                iris->mac_address[3],
-                iris->mac_address[4],
-                iris->mac_address[5]
+                iris->settings.network.mac_address[0],
+                iris->settings.network.mac_address[1],
+                iris->settings.network.mac_address[2],
+                iris->settings.network.mac_address[3],
+                iris->settings.network.mac_address[4],
+                iris->settings.network.mac_address[5]
             } },
-            { "autostart", iris->autostart },
+            { "autostart", iris->settings.system.autostart },
             { "vu0_engine", iris->vu_engine[0] },
             { "vu1_engine", iris->vu_engine[1] },
             { "vu_jit_threshold", iris->vu_jit_threshold },
-            { "frame_pipelining", iris->frame_pipelining },
-            { "cache_arcade_files", iris->cache_arcade_files },
-            { "arcade_dongle_boot", iris->arcade_dongle_boot },
-            { "enable_patches", iris->enable_patches },
-            { "apply_patches_on_insert", iris->apply_patches_on_insert },
-            { "system_2x6_rgb_level", iris->system_2x6_rgb_level },
-            { "system_2x6_monitor_frequency", iris->system_2x6_monitor_frequency },
-            { "system_2x6_video_sync", iris->system_2x6_video_sync },
-            { "enable_magicgate", iris->enable_magicgate },
-            { "enable_modchip", iris->enable_modchip },
-            { "emulate_mmu", iris->emulate_mmu },
+            { "frame_pipelining", iris->settings.system.frame_pipelining },
+            { "cache_arcade_files", iris->settings.arcade.cache_files },
+            { "arcade_dongle_boot", iris->settings.arcade.dongle_boot },
+            { "enable_patches", iris->settings.system.enable_patches },
+            { "apply_patches_on_insert", iris->settings.system.apply_patches_on_insert },
+            { "system_2x6_rgb_level", iris->settings.arcade.rgb_level },
+            { "system_2x6_monitor_frequency", iris->settings.arcade.monitor_frequency },
+            { "system_2x6_video_sync", iris->settings.arcade.video_sync },
+            { "enable_magicgate", iris->settings.magicgate.enabled },
+            { "enable_modchip", iris->settings.modchip.enabled },
+            { "emulate_mmu", iris->settings.system.emulate_mmu },
             { "p2io_input_type", iris->p2io_input_type },
-            { "video_mode", iris->video_mode }
+            { "video_mode", iris->settings.system.video_mode }
         } },
         { "network", toml::table {
-            { "enabled", iris->slirp_config.enabled },
-            { "network", iris->slirp_config.network },
-            { "netmask", iris->slirp_config.netmask },
-            { "gateway", iris->slirp_config.gateway },
-            { "dhcp_start", iris->slirp_config.dhcp_start },
-            { "nameserver", iris->slirp_config.nameserver }
+            { "enabled", iris->settings.network.slirp.enabled },
+            { "network", iris->settings.network.slirp.network },
+            { "netmask", iris->settings.network.slirp.netmask },
+            { "gateway", iris->settings.network.slirp.gateway },
+            { "dhcp_start", iris->settings.network.slirp.dhcp_start },
+            { "nameserver", iris->settings.network.slirp.nameserver }
         } },
         { "input", toml::table {
             { "slot1_device", iris->input.input_devices[0] ? iris->input.input_devices[0]->get_type() : 0 },
             { "slot2_device", iris->input.input_devices[1] ? iris->input.input_devices[1]->get_type() : 0 },
             { "slot1_mapping", iris->input.input_map[0] },
             { "slot2_mapping", iris->input.input_map[1] },
-            { "arcade_pointer_grab", iris->input.arcade_pointer_grab },
-            { "pointer_sensitivity", iris->input.pointer_sensitivity }
+            { "arcade_pointer_grab", iris->settings.input.arcade_pointer_grab },
+            { "pointer_sensitivity", iris->settings.input.pointer_sensitivity }
         } },
         { "usb", toml::table {
             { "port1_device", iris->input.usb_devices[0] },
@@ -731,11 +731,11 @@ void save(Instance* iris) {
             { "port2_msd_image", iris->input.usb_msd_paths[1] }
         } },
         { "screenshots", toml::table {
-            { "format", iris->screenshot_format },
-            { "mode", iris->screenshot_mode },
-            { "jpg_quality_mode", iris->screenshot_jpg_quality_mode },
-            { "jpg_quality", iris->screenshot_jpg_quality },
-            { "shader_processing", iris->screenshot_shader_processing }
+            { "format", iris->settings.screenshots.format },
+            { "mode", iris->settings.screenshots.mode },
+            { "jpg_quality_mode", iris->settings.screenshots.jpg_quality_mode },
+            { "jpg_quality", iris->settings.screenshots.jpg_quality },
+            { "shader_processing", iris->settings.screenshots.shader_processing }
         } },
 
         // To-do: Change this to "backends" and use dotted entries
@@ -744,77 +744,77 @@ void save(Instance* iris) {
         // hardware.super_sampling = 2
         // etc.
         { "hardware", toml::table {
-            { "internal_resolution", iris->hardware_backend_config.internal_resolution },
-            { "ssaa", iris->hardware_backend_config.ssaa },
-            { "upscale_2d", iris->hardware_backend_config.upscale_2d },
-            { "color_depth", iris->hardware_backend_config.color_depth },
-            { "force_progressive", iris->hardware_backend_config.force_progressive },
-            { "overscan", iris->hardware_backend_config.overscan },
-            { "crtc_offsets", iris->hardware_backend_config.crtc_offsets },
-            { "disable_mipmaps", iris->hardware_backend_config.disable_mipmaps },
-            { "unsynced_readbacks", iris->hardware_backend_config.unsynced_readbacks },
-            { "backbuffer_promotion", iris->hardware_backend_config.backbuffer_promotion },
-            { "allow_blend_demote", iris->hardware_backend_config.allow_blend_demote },
-            { "enable_analog_video", iris->hardware_backend_config.enable_analog_video },
-            { "analog_cable", iris->hardware_backend_config.analog_cable },
-            { "analog_system", iris->hardware_backend_config.analog_system },
-            { "line_comb", iris->hardware_backend_config.line_comb },
-            { "skip_notch", iris->hardware_backend_config.skip_notch },
-            { "invert_fields", iris->hardware_backend_config.invert_fields }
+            { "internal_resolution", iris->settings.graphics.hardware.internal_resolution },
+            { "ssaa", iris->settings.graphics.hardware.ssaa },
+            { "upscale_2d", iris->settings.graphics.hardware.upscale_2d },
+            { "color_depth", iris->settings.graphics.hardware.color_depth },
+            { "force_progressive", iris->settings.graphics.hardware.force_progressive },
+            { "overscan", iris->settings.graphics.hardware.overscan },
+            { "crtc_offsets", iris->settings.graphics.hardware.crtc_offsets },
+            { "disable_mipmaps", iris->settings.graphics.hardware.disable_mipmaps },
+            { "unsynced_readbacks", iris->settings.graphics.hardware.unsynced_readbacks },
+            { "backbuffer_promotion", iris->settings.graphics.hardware.backbuffer_promotion },
+            { "allow_blend_demote", iris->settings.graphics.hardware.allow_blend_demote },
+            { "enable_analog_video", iris->settings.graphics.hardware.enable_analog_video },
+            { "analog_cable", iris->settings.graphics.hardware.analog_cable },
+            { "analog_system", iris->settings.graphics.hardware.analog_system },
+            { "line_comb", iris->settings.graphics.hardware.line_comb },
+            { "skip_notch", iris->settings.graphics.hardware.skip_notch },
+            { "invert_fields", iris->settings.graphics.hardware.invert_fields }
         } },
         { "vulkan", toml::table {
-            { "physical_device", iris->vk.vulkan_physical_device },
-            { "enable_validation_layers", iris->vk.vulkan_enable_validation_layers }
+            { "physical_device", iris->settings.vulkan.physical_device },
+            { "enable_validation_layers", iris->settings.vulkan.enable_validation_layers }
         } },
         { "debugger", toml::table {
             { "show_status_bar", iris->ui.show_status_bar },
             { "show_imgui_demo", iris->ui.show_imgui_demo },
             { "show_overlay", iris->ui.show_overlay },
-            { "skip_fmv", iris->skip_fmv },
-            { "timescale", iris->timescale },
-            { "log_to_console", iris->log_to_console },
-            { "log_to_file", iris->log_to_file },
+            { "skip_fmv", iris->settings.system.skip_fmv },
+            { "timescale", iris->settings.system.timescale },
+            { "log_to_console", iris->settings.logging.to_console },
+            { "log_to_file", iris->settings.logging.to_file },
             { "log_level", log_level_name(iris->log_level) }
         } },
         { "display", toml::table {
-            { "scale", iris->scale },
-            { "aspect_mode", iris->aspect_mode },
-            { "integer_scaling", iris->integer_scaling },
-            { "fullscreen", iris->fullscreen },
-            { "filter", iris->filter },
+            { "scale", iris->settings.graphics.scale },
+            { "aspect_mode", iris->settings.graphics.aspect_mode },
+            { "integer_scaling", iris->settings.graphics.integer_scaling },
+            { "fullscreen", iris->settings.graphics.fullscreen },
+            { "filter", iris->settings.graphics.filter },
             { "fsr_sharpness", iris->fsr_sharpness },
-            { "renderer", iris->renderer_backend },
+            { "renderer", iris->settings.graphics.renderer_backend },
             { "window_width", iris->window_width },
             { "window_height", iris->window_height },
             { "menubar_height", iris->ui.menubar_height },
-            { "angle", iris->angle },
-            { "flip_x", iris->flip_x },
-            { "flip_y", iris->flip_y },
-            { "present_mode", iris->present_mode },
-            { "frame_pacing", iris->frame_pacing },
+            { "angle", iris->settings.graphics.angle },
+            { "flip_x", iris->settings.graphics.flip_x },
+            { "flip_y", iris->settings.graphics.flip_y },
+            { "present_mode", iris->settings.graphics.present_mode },
+            { "frame_pacing", iris->settings.graphics.frame_pacing },
             { "no_decorations", false },
-            { "remember_window_size", iris->remember_window_size }
+            { "remember_window_size", iris->settings.graphics.remember_window_size }
         } },
         { "ui", toml::table {
-            { "theme", iris->ui.theme },
-            { "codeview_color_scheme", iris->ui.codeview_color_scheme },
-            { "codeview_font_scale", iris->ui.codeview_font_scale },
-            { "codeview_use_theme_background", iris->ui.codeview_use_theme_background },
-            { "scale", iris->ui.ui_scale },
+            { "theme", iris->settings.ui.theme },
+            { "codeview_color_scheme", iris->settings.ui.codeview_color_scheme },
+            { "codeview_font_scale", iris->settings.ui.codeview_font_scale },
+            { "codeview_use_theme_background", iris->settings.ui.codeview_use_theme_background },
+            { "scale", iris->settings.ui.scale },
             { "bgcolor", toml::array {
-                iris->vk.clear_value.color.float32[0],
-                iris->vk.clear_value.color.float32[1],
-                iris->vk.clear_value.color.float32[2]
+                iris->settings.ui.background_color[0],
+                iris->settings.ui.background_color[1],
+                iris->settings.ui.background_color[2]
             } },
-            { "enable_viewports", iris->ui.imgui_enable_viewports },
-            { "confirm_exit", iris->ui.confirm_exit },
-            { "warn_unknown_files", iris->ui.warn_unknown_files },
+            { "enable_viewports", iris->settings.ui.enable_viewports },
+            { "confirm_exit", iris->settings.ui.confirm_exit },
+            { "warn_unknown_files", iris->settings.ui.warn_unknown_files },
 #ifdef _WIN32
-            { "windows_titlebar_style", iris->windows_titlebar_style },
-            { "windows_enable_borders", iris->windows_enable_borders },
+            { "windows_titlebar_style", iris->settings.ui.windows_titlebar_style },
+            { "windows_enable_borders", iris->settings.ui.windows_enable_borders },
 #endif
 #ifdef IRIS_HAS_DARK_TITLEBAR
-            { "dark_titlebar", iris->dark_titlebar },
+            { "dark_titlebar", iris->settings.ui.dark_titlebar },
 #endif
         } },
         { "audio", toml::table {
@@ -823,69 +823,69 @@ void save(Instance* iris) {
             { "volume", iris->audio.volume }
         } },
         { "paths", toml::table {
-            { "bios_path", iris->paths.bios_path },
-            { "arcade_bios_147_path", iris->paths.arcade_bios_paths[emu::ARCADE_BIOS_147] },
-            { "arcade_bios_148_path", iris->paths.arcade_bios_paths[emu::ARCADE_BIOS_148] },
-            { "arcade_bios_246_path", iris->paths.arcade_bios_paths[emu::ARCADE_BIOS_246] },
-            { "arcade_bios_256_path", iris->paths.arcade_bios_paths[emu::ARCADE_BIOS_256] },
-            { "arcade_bios_python_path", iris->paths.arcade_bios_paths[emu::ARCADE_BIOS_PYTHON] },
-            { "arcade_bios_python2_path", iris->paths.arcade_bios_paths[emu::ARCADE_BIOS_PYTHON2] },
-            { "rom1_path", iris->paths.rom1_path },
-            { "rom2_path", iris->paths.rom2_path },
-            { "nvram_path", iris->paths.nvram_path },
+            { "bios_path", iris->settings.paths.bios_path },
+            { "arcade_bios_147_path", iris->settings.paths.arcade_bios_paths[emu::ARCADE_BIOS_147] },
+            { "arcade_bios_148_path", iris->settings.paths.arcade_bios_paths[emu::ARCADE_BIOS_148] },
+            { "arcade_bios_246_path", iris->settings.paths.arcade_bios_paths[emu::ARCADE_BIOS_246] },
+            { "arcade_bios_256_path", iris->settings.paths.arcade_bios_paths[emu::ARCADE_BIOS_256] },
+            { "arcade_bios_python_path", iris->settings.paths.arcade_bios_paths[emu::ARCADE_BIOS_PYTHON] },
+            { "arcade_bios_python2_path", iris->settings.paths.arcade_bios_paths[emu::ARCADE_BIOS_PYTHON2] },
+            { "rom1_path", iris->settings.paths.rom1_path },
+            { "rom2_path", iris->settings.paths.rom2_path },
+            { "nvram_path", iris->settings.paths.nvram_path },
             { "mcd0_path", iris->paths.mcd0_path },
             { "mcd1_path", iris->paths.mcd1_path },
             { "snap_path", iris->paths.snap_path },
-            { "flash_path", iris->paths.flash_path },
-            { "gcdb_path", iris->paths.gcdb_path },
-            { "hdd_path", iris->paths.hdd_path },
-            { "log_path", iris->paths.log_path },
+            { "flash_path", iris->settings.paths.flash_path },
+            { "gcdb_path", iris->settings.input.gcdb_path },
+            { "hdd_path", iris->settings.paths.hdd_path },
+            { "log_path", iris->settings.logging.path },
             { "hdd_id_path", iris->paths.hdd_id_path },
             { "dongle_black_path", iris->paths.dongle_black_path },
             { "dongle_white_path", iris->paths.dongle_white_path },
-            { "mecha_civ_path", iris->paths.mecha_civ_path },
-            { "mecha_cks_path", iris->paths.mecha_cks_path },
-            { "mecha_eks_path", iris->paths.mecha_eks_path },
-            { "mecha_kek_path", iris->paths.mecha_kek_path },
-            { "mecha_kelf_kbit_path", iris->paths.mecha_kelf_kbit_path },
-            { "mecha_kelf_kc_path", iris->paths.mecha_kelf_kc_path },
-            { "modchip_flash_path", iris->paths.modchip_flash_path },
-            { "wega_nand1_path", iris->paths.wega_nand_paths[0] },
-            { "wega_nand2_path", iris->paths.wega_nand_paths[1] },
-            { "auto", iris->paths.auto_paths }
+            { "mecha_civ_path", iris->settings.magicgate.civ_path },
+            { "mecha_cks_path", iris->settings.magicgate.cks_path },
+            { "mecha_eks_path", iris->settings.magicgate.eks_path },
+            { "mecha_kek_path", iris->settings.magicgate.kek_path },
+            { "mecha_kelf_kbit_path", iris->settings.magicgate.kelf_kbit_path },
+            { "mecha_kelf_kc_path", iris->settings.magicgate.kelf_kc_path },
+            { "modchip_flash_path", iris->settings.modchip.flash_path },
+            { "wega_nand1_path", iris->settings.paths.wega_nand_paths[0] },
+            { "wega_nand2_path", iris->settings.paths.wega_nand_paths[1] },
+            { "auto", iris->settings.paths.auto_paths }
         } },
         { "library", toml::table {
             { "dirs", toml::array() },
-            { "recursive", iris->library.recursive },
-            { "show_on_startup", iris->library.show_on_startup },
-            { "download_covers", iris->library.download_covers },
+            { "recursive", iris->settings.library.recursive },
+            { "show_on_startup", iris->settings.library.show_on_startup },
+            { "download_covers", iris->settings.library.download_covers },
             { "view", iris->library.view },
             { "grid_size", iris->library.grid_size },
             { "sort", iris->library.sort },
             { "filter", iris->library.filter }
         } },
         { "updates", toml::table {
-            { "check_on_startup", iris->updates.check_on_startup },
+            { "check_on_startup", iris->settings.updates.check_on_startup },
             { "skipped_version", iris->updates.skipped_version },
             { "previous_version", iris->updates.previous_version }
         } },
         { "host", toml::table {
-            { "path", iris->paths.host_path },
-            { "from_elf", iris->paths.host_from_elf }
+            { "path", iris->settings.devices.host_path },
+            { "from_elf", iris->settings.devices.host_from_elf }
         } },
         { "devices", toml::table {} },
         { "recents", toml::table {
             { "array", toml::array() }
         } },
         { "shaders", toml::table {
-            { "enable", iris->enable_shaders },
+            { "enable", iris->settings.shaders.enabled },
             { "array", toml::array() }
         } },
     };
 
     toml::table* devices = tbl["devices"].as_table();
 
-    for (const auto& p : iris->paths.device_maps) {
+    for (const auto& p : iris->settings.devices.maps) {
         const std::string& dev = p.first;
         const std::string& host = p.second;
 

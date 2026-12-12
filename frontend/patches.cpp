@@ -88,7 +88,7 @@ void clear(Instance* iris) {
 void apply(Instance* iris, const char* boot_path) {
     clear(iris);
 
-    if (!iris->enable_patches || !boot_path) {
+    if (!iris->settings.system.enable_patches || !boot_path) {
         return;
     }
 
@@ -126,7 +126,7 @@ void reapply(Instance* iris) {
 }
 
 void insert(Instance* iris) {
-    if (!iris->apply_patches_on_insert) {
+    if (!iris->settings.system.apply_patches_on_insert) {
         return;
     }
 

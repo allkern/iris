@@ -49,6 +49,8 @@ struct HardwareConfig {
     int analog_system = 2;
     bool line_comb = false;
     bool skip_notch = false;
+
+    bool operator==(const HardwareConfig&) const = default;
 };
 
 }

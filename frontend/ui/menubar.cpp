@@ -292,7 +292,7 @@ static void show_display_settings_menu(Instance* iris) {
             for (int i = 0; i < 3; i++) {
                 bool enabled = i != gs::renderer::BACKEND_SOFTWARE && !iris->ui.loading_file_active;
 
-                if (menu::item(renderer_names[i], nullptr, i == iris->renderer_backend, enabled)) {
+                if (menu::item(renderer_names[i], nullptr, i == iris->settings.graphics.renderer_backend, enabled)) {
                     render::switch_backend(iris, i);
                 }
             }
@@ -304,10 +304,10 @@ static void show_display_settings_menu(Instance* iris) {
             for (int i = 2; i <= 6; i++) {
                 char buf[16]; snprintf(buf, 16, "%.1fx", (float)i * 0.5f);
 
-                if (menu::item(buf, nullptr, ((float)i * 0.5f) == iris->scale)) {
-                    iris->scale = (float)i * 0.5f;
+                if (menu::item(buf, nullptr, ((float)i * 0.5f) == iris->settings.graphics.scale)) {
+                    iris->settings.graphics.scale = (float)i * 0.5f;
 
-                    // renderer_set_scale(iris->ctx, iris->scale);
+                    // renderer_set_scale(iris->ctx, iris->settings.graphics.scale);
                 }
             }
 
@@ -316,10 +316,10 @@ static void show_display_settings_menu(Instance* iris) {
 
         if (menu::begin(ICON_MS_ASPECT_RATIO " Aspect mode")) {
             for (int i = 0; i < 7; i++) {
-                if (menu::item(aspect_mode_names[i], nullptr, iris->aspect_mode == i)) {
-                    iris->aspect_mode = i;
+                if (menu::item(aspect_mode_names[i], nullptr, iris->settings.graphics.aspect_mode == i)) {
+                    iris->settings.graphics.aspect_mode = i;
 
-                    // renderer_set_aspect_mode(iris->ctx, iris->aspect_mode);
+                    // renderer_set_aspect_mode(iris->ctx, iris->settings.graphics.aspect_mode);
                 }
             }
 
@@ -337,8 +337,8 @@ static void show_display_settings_menu(Instance* iris) {
             for (int i = 0; i < 4; i++) {
                 bool enabled = i != render::CUBIC || iris->vk.cubic_supported;
 
-                if (menu::item(filter_names[i], nullptr, iris->filter == i, enabled)) {
-                    iris->filter = i;
+                if (menu::item(filter_names[i], nullptr, iris->settings.graphics.filter == i, enabled)) {
+                    iris->settings.graphics.filter = i;
                 }
             }
 
@@ -346,12 +346,12 @@ static void show_display_settings_menu(Instance* iris) {
         }
 
         if (menu::begin(ICON_MS_SCREEN_ROTATION " Rotation")) {
-            const int normalized_angle = ((iris->angle % 360) + 360) % 360;
+            const int normalized_angle = ((iris->settings.graphics.angle % 360) + 360) % 360;
             const int rotation_index = normalized_angle / 90;
 
             for (int i = 0; i < 4; i++) {
                 if (menu::item(rotation_names[i], nullptr, rotation_index == i)) {
-                    iris->angle = i * 90;
+                    iris->settings.graphics.angle = i * 90;
                 }
             }
 
@@ -399,10 +399,10 @@ static void show_display_settings_menu(Instance* iris) {
             };
 
             for (int i = 0; i < IM_ARRAYSIZE(settings_present_mode_names); i++) {
-                if (menu::item(settings_present_mode_names[i], nullptr, iris->present_mode == i)) {
-                    iris->present_mode = i;
+                if (menu::item(settings_present_mode_names[i], nullptr, iris->settings.graphics.present_mode == i)) {
+                    iris->settings.graphics.present_mode = i;
 
-                    if (iris->present_mode == render::VSYNC) {
+                    if (iris->settings.graphics.present_mode == render::VSYNC) {
                         imgui::set_vsync(iris, true);
                     } else {
                         imgui::set_vsync(iris, false);
@@ -415,19 +415,19 @@ static void show_display_settings_menu(Instance* iris) {
             menu::end();
         }
 
-        if (menu::item(ICON_MS_SPEED_2X " Integer scaling", nullptr, &iris->integer_scaling)) {
-            // renderer_set_integer_scaling(iris->ctx, iris->integer_scaling);
+        if (menu::item(ICON_MS_SPEED_2X " Integer scaling", nullptr, &iris->settings.graphics.integer_scaling)) {
+            // renderer_set_integer_scaling(iris->ctx, iris->settings.graphics.integer_scaling);
         }
 
-        menu::item(ICON_MS_FLIP " Flip horizontally", nullptr, &iris->flip_x);
-        menu::item(ICON_MS_FLIP " Flip vertically", nullptr, &iris->flip_y);
+        menu::item(ICON_MS_FLIP " Flip horizontally", nullptr, &iris->settings.graphics.flip_x);
+        menu::item(ICON_MS_FLIP " Flip vertically", nullptr, &iris->settings.graphics.flip_y);
 
-        if (menu::item(ICON_MS_FULLSCREEN " Fullscreen", "F11", &iris->fullscreen)) {
-            SDL_SetWindowFullscreen(iris->window, iris->fullscreen);
+        if (menu::item(ICON_MS_FULLSCREEN " Fullscreen", "F11", &iris->settings.graphics.fullscreen)) {
+            SDL_SetWindowFullscreen(iris->window, iris->settings.graphics.fullscreen);
         }
 
-        if (menu::item(ICON_MS_IMAGE " Enable shaders", nullptr, &iris->enable_shaders)) {
-            // renderer_set_shaders_enabled(iris->ctx, iris->enable_shaders);
+        if (menu::item(ICON_MS_IMAGE " Enable shaders", nullptr, &iris->settings.shaders.enabled)) {
+            // renderer_set_shaders_enabled(iris->ctx, iris->settings.shaders.enabled);
         }
 
         menu::end();
@@ -607,10 +607,10 @@ static void show_timescale_menu(Instance* iris) {
         for (int i = 0; i < 9; i++) {
             char buf[16]; snprintf(buf, 16, "%dx", 1 << i);
 
-            if (menu::item(buf, nullptr, iris->timescale == (1 << i))) {
-                iris->timescale = (1 << i);
+            if (menu::item(buf, nullptr, iris->settings.system.timescale == (1 << i))) {
+                iris->settings.system.timescale = (1 << i);
 
-                ps2::set_timescale(iris->ps2, iris->timescale);
+                ps2::set_timescale(iris->ps2, iris->settings.system.timescale);
             }
         }
 
@@ -651,9 +651,9 @@ static void show_debug_menu(Instance* iris) {
 
         show_timescale_menu(iris);
 
-        if (menu::item(ICON_MS_SKIP_NEXT " Skip FMVs", NULL, &iris->skip_fmv)) {
-            iris_info(&iris->log.ui, "Skip FMVs: {}", iris->skip_fmv);
-            ee::set_fmv_skip(iris->ps2->ee, iris->skip_fmv);
+        if (menu::item(ICON_MS_SKIP_NEXT " Skip FMVs", NULL, &iris->settings.system.skip_fmv)) {
+            iris_info(&iris->log.ui, "Skip FMVs: {}", iris->settings.system.skip_fmv);
+            ee::set_fmv_skip(iris->ps2->ee, iris->settings.system.skip_fmv);
         }
 
         if (menu::item(ICON_MS_CLOSE " Close all")) {

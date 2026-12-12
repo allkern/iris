@@ -222,11 +222,11 @@ static void show_vu_disassembly_view(Instance* iris, uint64_t* mem, size_t size)
 
     float font_scale = GetStyle().FontScaleMain;
 
-    GetStyle().FontScaleMain = iris->ui.codeview_font_scale;
+    GetStyle().FontScaleMain = iris->settings.ui.codeview_font_scale;
 
     PushFont(iris->ui.font_code);
 
-    if (!iris->ui.codeview_use_theme_background) {
+    if (!iris->settings.ui.codeview_use_theme_background) {
         PushStyleColor(ImGuiCol_TableRowBg, ImVec4(
             iris->ui.codeview_color_background.Value.x,
             iris->ui.codeview_color_background.Value.y,
@@ -315,7 +315,7 @@ static void show_vu_disassembly_view(Instance* iris, uint64_t* mem, size_t size)
 
     PopFont();
 
-    if (!iris->ui.codeview_use_theme_background) {
+    if (!iris->settings.ui.codeview_use_theme_background) {
         PopStyleColor(4);
     }
 

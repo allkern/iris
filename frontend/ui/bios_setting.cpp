@@ -181,10 +181,10 @@ void BiosSetting::show_bios_stage() {
     BeginDisabled(!bios_valid || !buf[0]);
 
     if (Button("Next")) {
-        iris->paths.bios_path = buf;
+        iris->settings.paths.bios_path = buf;
         iris->dump_to_file = true;
 
-        if (!ps2::load_bios(iris->ps2, iris->paths.bios_path.c_str())) {
+        if (!ps2::load_bios(iris->ps2, iris->settings.paths.bios_path.c_str())) {
             push_info(iris, "Couldn't load BIOS");
 
             stage = 0;

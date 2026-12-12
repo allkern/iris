@@ -1097,7 +1097,7 @@ static void start_scan(State* s) {
     Instance* iris = s->iris;
 
     s->scanned_dirs = iris->library.dirs;
-    s->scanned_recursive = iris->library.recursive;
+    s->scanned_recursive = iris->settings.library.recursive;
     s->scan_id++;
     s->scanning = true;
 
@@ -1523,9 +1523,9 @@ bool init(Instance* iris) {
     s->covers_dir = s->root / "covers";
     s->cache_path = s->root / "cache.toml";
     s->db_path = s->root / "gamedb.tsv";
-    s->downloads = iris->library.download_covers;
+    s->downloads = iris->settings.library.download_covers;
     s->scanned_dirs = iris->library.dirs;
-    s->scanned_recursive = iris->library.recursive;
+    s->scanned_recursive = iris->settings.library.recursive;
 
     iris->library.state = s;
 
@@ -1598,12 +1598,12 @@ void update(Instance* iris) {
 
     s->frame++;
 
-    if (s->scanned_dirs != iris->library.dirs || s->scanned_recursive != iris->library.recursive) {
+    if (s->scanned_dirs != iris->library.dirs || s->scanned_recursive != iris->settings.library.recursive) {
         start_scan(s);
     }
 
-    if (s->downloads != iris->library.download_covers) {
-        s->downloads = iris->library.download_covers;
+    if (s->downloads != iris->settings.library.download_covers) {
+        s->downloads = iris->settings.library.download_covers;
 
         if (s->downloads) {
             request_db(s);

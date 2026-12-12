@@ -1007,15 +1007,15 @@ bool init(Instance* iris, bool enable_validation) {
 
     iris->vk.vulkan_selected_device_index = 0;
 
-    if (iris->vk.vulkan_physical_device < 0) {
+    if (iris->settings.vulkan.physical_device < 0) {
         iris->vk.physical_device = find_suitable_physical_device(iris);
     } else {
-        if (iris->vk.vulkan_physical_device >= iris->vk.vulkan_gpus.size()) {
+        if (iris->settings.vulkan.physical_device >= iris->vk.vulkan_gpus.size()) {
             iris->vk.physical_device = find_suitable_physical_device(iris);
-            iris->vk.vulkan_physical_device = iris->vk.vulkan_selected_device_index;
+            iris->settings.vulkan.physical_device = iris->vk.vulkan_selected_device_index;
         } else {
-            iris->vk.physical_device = iris->vk.vulkan_gpus[iris->vk.vulkan_physical_device].device;
-            iris->vk.vulkan_selected_device_index = iris->vk.vulkan_physical_device;
+            iris->vk.physical_device = iris->vk.vulkan_gpus[iris->settings.vulkan.physical_device].device;
+            iris->vk.vulkan_selected_device_index = iris->settings.vulkan.physical_device;
         }
     }
 

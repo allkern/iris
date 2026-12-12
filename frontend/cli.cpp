@@ -276,12 +276,12 @@ static void map_device(Instance* iris, const std::string& text) {
     std::string path = text.substr(equals + 1);
 
     if (device == "host") {
-        set(iris, iris->paths.host_path, path);
+        set(iris, iris->settings.devices.host_path, path);
 
         return;
     }
 
-    std::vector <std::pair <std::string, std::string>> maps = iris->paths.device_maps;
+    std::vector <std::pair <std::string, std::string>> maps = iris->settings.devices.maps;
 
     auto existing = std::find_if(maps.begin(), maps.end(), [&](const auto& p) {
         return p.first == device;
@@ -293,22 +293,22 @@ static void map_device(Instance* iris, const std::string& text) {
         maps.emplace_back(device, path);
     }
 
-    set(iris, iris->paths.device_maps, maps);
+    set(iris, iris->settings.devices.maps, maps);
 }
 
 static const Option g_options[] = {
     { nullptr, 0, FLAG, nullptr, "Files" },
 
     { "bios", 'b', PATH, "FILE", "PlayStation 2 BIOS dump to boot from",
-        [](Instance* i, const Value& v) { set(i, i->paths.bios_path, v.text); } },
+        [](Instance* i, const Value& v) { set(i, i->settings.paths.bios_path, v.text); } },
     { "rom1", 0, PATH, "FILE", "DVD player (ROM1) dump",
-        [](Instance* i, const Value& v) { set(i, i->paths.rom1_path, v.text); set(i, i->paths.pinned_rom1, true); } },
+        [](Instance* i, const Value& v) { set(i, i->settings.paths.rom1_path, v.text); set(i, i->paths.pinned_rom1, true); } },
     { "rom2", 0, PATH, "FILE", "ROM2 dump",
-        [](Instance* i, const Value& v) { set(i, i->paths.rom2_path, v.text); set(i, i->paths.pinned_rom2, true); } },
+        [](Instance* i, const Value& v) { set(i, i->settings.paths.rom2_path, v.text); set(i, i->paths.pinned_rom2, true); } },
     { "nvram", 0, PATH, "FILE", "NVRAM dump",
-        [](Instance* i, const Value& v) { set(i, i->paths.nvram_path, v.text); set(i, i->paths.pinned_nvram, true); } },
+        [](Instance* i, const Value& v) { set(i, i->settings.paths.nvram_path, v.text); set(i, i->paths.pinned_nvram, true); } },
     { "auto-paths", 0, FLAG, nullptr, "Look for ROM1/ROM2/NVRAM next to the BIOS",
-        [](Instance* i, const Value& v) { set(i, i->paths.auto_paths, v.flag); } },
+        [](Instance* i, const Value& v) { set(i, i->settings.paths.auto_paths, v.flag); } },
     { "disc", 'i', PATH, "FILE", "Disc image to insert and boot",
         [](Instance* i, const Value& v) { i->paths.disc_path = v.text; } },
     { "autoboot-disc", 0, PATH, "FILE", "Alias for --disc, kept for compatibility",
@@ -322,17 +322,17 @@ static const Option g_options[] = {
     { "slot2", 0, PATH, "FILE", "Memory card image for slot 2",
         [](Instance* i, const Value& v) { set(i, i->paths.mcd1_path, v.text); } },
     { "flash", 0, PATH, "FILE", "DEV9 flash image",
-        [](Instance* i, const Value& v) { set(i, i->paths.flash_path, v.text); } },
+        [](Instance* i, const Value& v) { set(i, i->settings.paths.flash_path, v.text); } },
     { "modchip", 0, PATH, "FILE", "Emulate a Matrix-family modchip with this SPI flash image",
-        [](Instance* i, const Value& v) { set(i, i->paths.modchip_flash_path, v.text); set(i, i->enable_modchip, true); } },
+        [](Instance* i, const Value& v) { set(i, i->settings.modchip.flash_path, v.text); set(i, i->settings.modchip.enabled, true); } },
     { "wega-nand1", 0, PATH, "FILE", "First SF board NAND dump with spare area (WEGA HVX)",
-        [](Instance* i, const Value& v) { set(i, i->paths.wega_nand_paths[0], v.text); } },
+        [](Instance* i, const Value& v) { set(i, i->settings.paths.wega_nand_paths[0], v.text); } },
     { "wega-nand2", 0, PATH, "FILE", "Second SF board NAND dump with spare area (WEGA HVX)",
-        [](Instance* i, const Value& v) { set(i, i->paths.wega_nand_paths[1], v.text); } },
+        [](Instance* i, const Value& v) { set(i, i->settings.paths.wega_nand_paths[1], v.text); } },
     { "wega-export", 0, PATH, "DIR", "Write the files loaded from the WEGA HVX NAND dumps to DIR",
         [](Instance* i, const Value& v) { i->paths.wega_export_path = v.text; } },
     { "hdd", 0, PATH, "FILE", "DEV9 hard disk image",
-        [](Instance* i, const Value& v) { set(i, i->paths.hdd_path, v.text); } },
+        [](Instance* i, const Value& v) { set(i, i->settings.paths.hdd_path, v.text); } },
     { "hdd-id", 0, PATH, "FILE", "SCE drive identity blob (Konami Python 2)",
         [](Instance* i, const Value& v) { set(i, i->paths.hdd_id_path, v.text); } },
     { "dongle-black", 0, PATH, "FILE", "DS2430 black dongle dump (Konami Python 2)",
@@ -342,26 +342,26 @@ static const Option g_options[] = {
     { "p2io-input", 0, INT, "N", "Python 2 I/O devices (0 DM, 1 GF, 2 DDR, 3 Toy's March, 4 Thrill Drive, 5 Dance 86.4)",
         [](Instance* i, const Value& v) { set(i, i->p2io_input_type, (int)v.integer); } },
     { "gcdb", 0, PATH, "FILE", "Game controller database",
-        [](Instance* i, const Value& v) { set(i, i->paths.gcdb_path, v.text); } },
+        [](Instance* i, const Value& v) { set(i, i->settings.input.gcdb_path, v.text); } },
     { "snap", 0, PATH, "DIR", "Directory to write screenshots to",
         [](Instance* i, const Value& v) { set(i, i->paths.snap_path, v.text); } },
     { "host", 0, PATH, "DIR", "Directory the emulated host: device points at",
-        [](Instance* i, const Value& v) { set(i, i->paths.host_path, v.text); } },
+        [](Instance* i, const Value& v) { set(i, i->settings.devices.host_path, v.text); } },
     { "host-from-elf", 0, FLAG, nullptr, "Point host: at the directory of the loaded executable",
-        [](Instance* i, const Value& v) { set(i, i->paths.host_from_elf, v.flag); } },
+        [](Instance* i, const Value& v) { set(i, i->settings.devices.host_from_elf, v.flag); } },
     { "map", 0, TEXT, "DEV=PATH", "Map an IOP device to a host directory, repeatable",
         [](Instance* i, const Value& v) { map_device(i, v.text); } },
 
     { nullptr, 0, FLAG, nullptr, "System" },
 
     { "system", 0, ENUM, "MODEL", "Console model to emulate",
-        [](Instance* i, const Value& v) { set(i, i->system, (int)v.integer); }, system_values },
+        [](Instance* i, const Value& v) { set(i, i->settings.system.model, (int)v.integer); }, system_values },
     { "video-mode", 0, ENUM, "MODE", "Video output format/timings",
-        [](Instance* i, const Value& v) { set(i, i->video_mode, (int)v.integer); }, video_mode_values },
+        [](Instance* i, const Value& v) { set(i, i->settings.system.video_mode, (int)v.integer); }, video_mode_values },
     { "autostart", 0, FLAG, nullptr, "Start running as soon as something is loaded",
-        [](Instance* i, const Value& v) { set(i, i->autostart, v.flag); } },
+        [](Instance* i, const Value& v) { set(i, i->settings.system.autostart, v.flag); } },
     { "cache-arcade-files", 0, FLAG, nullptr, "Keep arcade files extracted from archives between runs",
-        [](Instance* i, const Value& v) { set(i, i->cache_arcade_files, v.flag); } },
+        [](Instance* i, const Value& v) { set(i, i->settings.arcade.cache_files, v.flag); } },
     { "vu-engine", 0, ENUM, "ENGINE", "Engine for both vector units",
         [](Instance* i, const Value& v) { i->vu_engine[0] = (int)v.integer; i->vu_engine[1] = (int)v.integer; }, vu_engine_values },
     { "vu0-engine", 0, ENUM, "ENGINE", "Engine for VU0, overrides --vu-engine",
@@ -375,11 +375,11 @@ static const Option g_options[] = {
     { "vu-max-cycles", 0, INT, "N", "Give up on a microprogram after N cycles, 0 to never give up :)",
         [](Instance* i, const Value& v) { i->vu_max_cycles = (uint64_t)v.integer; } },
     { "timescale", 0, INT, "N", "Run the machine N times faster than real time",
-        [](Instance* i, const Value& v) { set(i, i->timescale, std::clamp((int)v.integer, 1, 16)); } },
+        [](Instance* i, const Value& v) { set(i, i->settings.system.timescale, std::clamp((int)v.integer, 1, 16)); } },
     { "skip-fmv", 0, FLAG, nullptr, "Skip full motion videos",
-        [](Instance* i, const Value& v) { set(i, i->skip_fmv, v.flag); } },
+        [](Instance* i, const Value& v) { set(i, i->settings.system.skip_fmv, v.flag); } },
     { "mmu", 0, FLAG, nullptr, "Emulate the EE MMU",
-        [](Instance* i, const Value& v) { set(i, i->emulate_mmu, v.flag); } },
+        [](Instance* i, const Value& v) { set(i, i->settings.system.emulate_mmu, v.flag); } },
     { "mac", 0, TEXT, "ADDR", "SMAP MAC address, e.g. 00:04:1F:82:30:31",
         [](Instance* i, const Value& v) {
             uint8_t mac[6];
@@ -391,7 +391,7 @@ static const Option g_options[] = {
             }
 
             for (int n = 0; n < 6; n++)
-                set(i, i->mac_address[n], mac[n]);
+                set(i, i->settings.network.mac_address[n], mac[n]);
         } },
     { "usb1", 0, ENUM, "DEVICE", "Device plugged into USB port 1",
         [](Instance* i, const Value& v) { set(i, i->input.usb_devices[0], (int)v.integer); }, usb_values },
@@ -405,79 +405,79 @@ static const Option g_options[] = {
     { nullptr, 0, FLAG, nullptr, "Display" },
 
     { "fullscreen", 'f', FLAG, nullptr, "Start in fullscreen",
-        [](Instance* i, const Value& v) { set(i, i->fullscreen, v.flag); } },
+        [](Instance* i, const Value& v) { set(i, i->settings.graphics.fullscreen, v.flag); } },
     { "width", 0, INT, "N", "Window width",
         [](Instance* i, const Value& v) { set(i, i->window_width, (unsigned int)v.integer); } },
     { "height", 0, INT, "N", "Window height",
         [](Instance* i, const Value& v) { set(i, i->window_height, (unsigned int)v.integer); } },
     { "renderer", 'r', ENUM, "BACKEND", "GS renderer backend",
-        [](Instance* i, const Value& v) { set(i, i->renderer_backend, (unsigned int)v.integer); }, renderer_values },
+        [](Instance* i, const Value& v) { set(i, i->settings.graphics.renderer_backend, (unsigned int)v.integer); }, renderer_values },
     { "aspect", 0, ENUM, "MODE", "Aspect ratio handling",
-        [](Instance* i, const Value& v) { set(i, i->aspect_mode, (int)v.integer); }, aspect_values },
+        [](Instance* i, const Value& v) { set(i, i->settings.graphics.aspect_mode, (int)v.integer); }, aspect_values },
     { "present-mode", 0, ENUM, "MODE", "Frame pacing",
-        [](Instance* i, const Value& v) { set(i, i->present_mode, (int)v.integer); }, present_values },
+        [](Instance* i, const Value& v) { set(i, i->settings.graphics.present_mode, (int)v.integer); }, present_values },
     { "scale", 0, NUMBER, "F", "Output scale factor",
-        [](Instance* i, const Value& v) { set(i, i->scale, (float)v.number); } },
+        [](Instance* i, const Value& v) { set(i, i->settings.graphics.scale, (float)v.number); } },
     { "filter", 0, ENUM, "MODE", "Scaling filter for the final image",
-        [](Instance* i, const Value& v) { set(i, i->filter, (int)v.integer); }, filter_values },
+        [](Instance* i, const Value& v) { set(i, i->settings.graphics.filter, (int)v.integer); }, filter_values },
     { "fsr-sharpness", 0, NUMBER, "F", "FSR sharpness in stops, 0 is sharpest",
         [](Instance* i, const Value& v) { set(i, i->fsr_sharpness, (float)v.number); } },
     { "integer-scaling", 0, FLAG, nullptr, "Round the output scale to whole pixels",
-        [](Instance* i, const Value& v) { set(i, i->integer_scaling, v.flag); } },
+        [](Instance* i, const Value& v) { set(i, i->settings.graphics.integer_scaling, v.flag); } },
     { "angle", 0, INT, "DEG", "Rotate the output by DEG degrees",
-        [](Instance* i, const Value& v) { set(i, i->angle, (int)v.integer); } },
+        [](Instance* i, const Value& v) { set(i, i->settings.graphics.angle, (int)v.integer); } },
     { "flip-x", 0, FLAG, nullptr, "Flip the output horizontally",
-        [](Instance* i, const Value& v) { set(i, i->flip_x, v.flag); } },
+        [](Instance* i, const Value& v) { set(i, i->settings.graphics.flip_x, v.flag); } },
     { "flip-y", 0, FLAG, nullptr, "Flip the output vertically",
-        [](Instance* i, const Value& v) { set(i, i->flip_y, v.flag); } },
+        [](Instance* i, const Value& v) { set(i, i->settings.graphics.flip_y, v.flag); } },
 
     { nullptr, 0, FLAG, nullptr, "Hardware renderer" },
 
     { "internal-resolution", 0, ENUM, "RES", "Internal rendering resolution",
         [](Instance* i, const Value& v) {
-            set(i, i->hardware_backend_config.internal_resolution, (int)v.integer);
+            set(i, i->settings.graphics.hardware.internal_resolution, (int)v.integer);
 
             if (v.integer) {
-                set(i, i->hardware_backend_config.force_progressive, true);
+                set(i, i->settings.graphics.hardware.force_progressive, true);
             }
         }, internal_resolution_values },
     { "ssaa", 0, FLAG, nullptr, "Supersample on top of the internal resolution (1x and 2x only)",
-        [](Instance* i, const Value& v) { set(i, i->hardware_backend_config.ssaa, v.flag); } },
+        [](Instance* i, const Value& v) { set(i, i->settings.graphics.hardware.ssaa, v.flag); } },
     { "upscale-2d", 0, FLAG, nullptr, "Upscale 2D elements",
-        [](Instance* i, const Value& v) { set(i, i->hardware_backend_config.upscale_2d, v.flag); } },
+        [](Instance* i, const Value& v) { set(i, i->settings.graphics.hardware.upscale_2d, v.flag); } },
     { "color-depth", 0, ENUM, "MODE", "16-bit framebuffer color depth",
-        [](Instance* i, const Value& v) { set(i, i->hardware_backend_config.color_depth, (int)v.integer); }, color_depth_values },
+        [](Instance* i, const Value& v) { set(i, i->settings.graphics.hardware.color_depth, (int)v.integer); }, color_depth_values },
     { "force-progressive", 0, FLAG, nullptr, "Force progressive scan",
-        [](Instance* i, const Value& v) { set(i, i->hardware_backend_config.force_progressive, v.flag); } },
+        [](Instance* i, const Value& v) { set(i, i->settings.graphics.hardware.force_progressive, v.flag); } },
     { "overscan", 0, FLAG, nullptr, "Show the overscan area",
-        [](Instance* i, const Value& v) { set(i, i->hardware_backend_config.overscan, v.flag); } },
+        [](Instance* i, const Value& v) { set(i, i->settings.graphics.hardware.overscan, v.flag); } },
     { "crtc-offsets", 0, FLAG, nullptr, "Honour CRTC display offsets",
-        [](Instance* i, const Value& v) { set(i, i->hardware_backend_config.crtc_offsets, v.flag); } },
+        [](Instance* i, const Value& v) { set(i, i->settings.graphics.hardware.crtc_offsets, v.flag); } },
     { "mipmaps", 0, FLAG, nullptr, "Texture mipmapping",
-        [](Instance* i, const Value& v) { set(i, i->hardware_backend_config.disable_mipmaps, !v.flag); } },
+        [](Instance* i, const Value& v) { set(i, i->settings.graphics.hardware.disable_mipmaps, !v.flag); } },
     { "unsynced-readbacks", 0, FLAG, nullptr, "Read GS memory back without synchronizing",
-        [](Instance* i, const Value& v) { set(i, i->hardware_backend_config.unsynced_readbacks, v.flag); } },
+        [](Instance* i, const Value& v) { set(i, i->settings.graphics.hardware.unsynced_readbacks, v.flag); } },
     { "backbuffer-promotion", 0, FLAG, nullptr, "Promote backbuffer copies to render targets",
-        [](Instance* i, const Value& v) { set(i, i->hardware_backend_config.backbuffer_promotion, v.flag); } },
+        [](Instance* i, const Value& v) { set(i, i->settings.graphics.hardware.backbuffer_promotion, v.flag); } },
     { "blend-demote", 0, FLAG, nullptr, "Allow demoting blend modes to cheaper ones",
-        [](Instance* i, const Value& v) { set(i, i->hardware_backend_config.allow_blend_demote, v.flag); } },
+        [](Instance* i, const Value& v) { set(i, i->settings.graphics.hardware.allow_blend_demote, v.flag); } },
     { "analog-video", 0, FLAG, nullptr, "Emulate an analog video signal",
-        [](Instance* i, const Value& v) { set(i, i->hardware_backend_config.enable_analog_video, v.flag); } },
+        [](Instance* i, const Value& v) { set(i, i->settings.graphics.hardware.enable_analog_video, v.flag); } },
     { "analog-cable", 0, ENUM, "TYPE", "Analog cable type",
-        [](Instance* i, const Value& v) { set(i, i->hardware_backend_config.analog_cable, (int)v.integer); }, cable_values },
+        [](Instance* i, const Value& v) { set(i, i->settings.graphics.hardware.analog_cable, (int)v.integer); }, cable_values },
     { "analog-system", 0, ENUM, "STD", "Analog video standard",
-        [](Instance* i, const Value& v) { set(i, i->hardware_backend_config.analog_system, (int)v.integer); }, analog_system_values },
+        [](Instance* i, const Value& v) { set(i, i->settings.graphics.hardware.analog_system, (int)v.integer); }, analog_system_values },
     { "line-comb", 0, FLAG, nullptr, "3-line comb decode filter",
-        [](Instance* i, const Value& v) { set(i, i->hardware_backend_config.line_comb, v.flag); } },
+        [](Instance* i, const Value& v) { set(i, i->settings.graphics.hardware.line_comb, v.flag); } },
     { "skip-notch", 0, FLAG, nullptr, "Skip the notch decode filter",
-        [](Instance* i, const Value& v) { set(i, i->hardware_backend_config.skip_notch, v.flag); } },
+        [](Instance* i, const Value& v) { set(i, i->settings.graphics.hardware.skip_notch, v.flag); } },
     { "invert-fields", 0, FLAG, nullptr, "Swap interlaced field order",
-        [](Instance* i, const Value& v) { set(i, i->hardware_backend_config.invert_fields, v.flag); } },
+        [](Instance* i, const Value& v) { set(i, i->settings.graphics.hardware.invert_fields, v.flag); } },
 
     { nullptr, 0, FLAG, nullptr, "Shaders" },
 
     { "shaders", 0, FLAG, nullptr, "Run the post-processing shader chain",
-        [](Instance* i, const Value& v) { set(i, i->enable_shaders, v.flag); } },
+        [](Instance* i, const Value& v) { set(i, i->settings.shaders.enabled, v.flag); } },
     { "shader", 0, TEXT, "ID", "Append a shader pass to the chain, repeatable",
         [](Instance* i, const Value& v) {
             i->vk.shader_passes_pending.push_back(v.text);
@@ -496,15 +496,15 @@ static const Option g_options[] = {
     { nullptr, 0, FLAG, nullptr, "Screenshots" },
 
     { "screenshot-format", 0, ENUM, "FMT", "Screenshot file format",
-        [](Instance* i, const Value& v) { set(i, i->screenshot_format, (int)v.integer); }, screenshot_format_values },
+        [](Instance* i, const Value& v) { set(i, i->settings.screenshots.format, (int)v.integer); }, screenshot_format_values },
     { "screenshot-mode", 0, ENUM, "MODE", "Capture the internal buffer or what is displayed",
-        [](Instance* i, const Value& v) { set(i, i->screenshot_mode, (int)v.integer); }, screenshot_mode_values },
+        [](Instance* i, const Value& v) { set(i, i->settings.screenshots.mode, (int)v.integer); }, screenshot_mode_values },
     { "screenshot-shaders", 0, FLAG, nullptr, "Run screenshots through the shader chain",
-        [](Instance* i, const Value& v) { set(i, i->screenshot_shader_processing, v.flag); } },
+        [](Instance* i, const Value& v) { set(i, i->settings.screenshots.shader_processing, v.flag); } },
     { "jpg-quality", 0, INT, "N", "JPEG quality, 1 to 100",
         [](Instance* i, const Value& v) {
-            set(i, i->screenshot_jpg_quality, std::clamp((int)v.integer, 1, 100));
-            set(i, i->screenshot_jpg_quality_mode, (int)render::CUSTOM);
+            set(i, i->settings.screenshots.jpg_quality, std::clamp((int)v.integer, 1, 100));
+            set(i, i->settings.screenshots.jpg_quality_mode, (int)render::CUSTOM);
         } },
     { "snap-on-exit", 'S', FLAG, nullptr, "Take a screenshot right before quitting",
         [](Instance* i, const Value& v) { set(i, i->snap_on_exit, v.flag); } },
@@ -512,55 +512,55 @@ static const Option g_options[] = {
     { nullptr, 0, FLAG, nullptr, "Network" },
 
     { "network", 0, FLAG, nullptr, "Emulated network adapter",
-        [](Instance* i, const Value& v) { set(i, i->slirp_config.enabled, v.flag); } },
+        [](Instance* i, const Value& v) { set(i, i->settings.network.slirp.enabled, v.flag); } },
     { "net-address", 0, TEXT, "ADDR", "Virtual network address",
-        [](Instance* i, const Value& v) { set(i, i->slirp_config.network, v.text); } },
+        [](Instance* i, const Value& v) { set(i, i->settings.network.slirp.network, v.text); } },
     { "net-netmask", 0, TEXT, "ADDR", "Virtual network mask",
-        [](Instance* i, const Value& v) { set(i, i->slirp_config.netmask, v.text); } },
+        [](Instance* i, const Value& v) { set(i, i->settings.network.slirp.netmask, v.text); } },
     { "net-gateway", 0, TEXT, "ADDR", "Virtual gateway address",
-        [](Instance* i, const Value& v) { set(i, i->slirp_config.gateway, v.text); } },
+        [](Instance* i, const Value& v) { set(i, i->settings.network.slirp.gateway, v.text); } },
     { "net-dhcp-start", 0, TEXT, "ADDR", "First address handed out by DHCP",
-        [](Instance* i, const Value& v) { set(i, i->slirp_config.dhcp_start, v.text); } },
+        [](Instance* i, const Value& v) { set(i, i->settings.network.slirp.dhcp_start, v.text); } },
     { "net-nameserver", 0, TEXT, "ADDR", "Virtual nameserver address",
-        [](Instance* i, const Value& v) { set(i, i->slirp_config.nameserver, v.text); } },
+        [](Instance* i, const Value& v) { set(i, i->settings.network.slirp.nameserver, v.text); } },
 
     { nullptr, 0, FLAG, nullptr, "Interface" },
 
     { "theme", 0, ENUM, "NAME", "Interface theme",
-        [](Instance* i, const Value& v) { set(i, i->ui.theme, (int)v.integer); }, theme_values },
+        [](Instance* i, const Value& v) { set(i, i->settings.ui.theme, (int)v.integer); }, theme_values },
     { "ui-scale", 0, NUMBER, "F", "Interface scale factor",
-        [](Instance* i, const Value& v) { set(i, i->ui.ui_scale, (float)v.number); } },
+        [](Instance* i, const Value& v) { set(i, i->settings.ui.scale, (float)v.number); } },
     { "viewports", 0, FLAG, nullptr, "Let windows be dragged outside the main window",
-        [](Instance* i, const Value& v) { set(i, i->ui.imgui_enable_viewports, v.flag); } },
+        [](Instance* i, const Value& v) { set(i, i->settings.ui.enable_viewports, v.flag); } },
     { "status-bar", 0, FLAG, nullptr, "Show the status bar",
         [](Instance* i, const Value& v) { set(i, i->ui.show_status_bar, v.flag); } },
     { "no-decorations", 0, FLAG, nullptr, "Hide the menu bar and status bar, black background",
-        [](Instance* i, const Value& v) { set(i, i->no_decorations, v.flag); } },
+        [](Instance* i, const Value& v) { set(i, i->settings.graphics.no_decorations, v.flag); } },
     { "remember-window-size", 0, FLAG, nullptr, "Save the window size when it is resized",
-        [](Instance* i, const Value& v) { set(i, i->remember_window_size, v.flag); } },
+        [](Instance* i, const Value& v) { set(i, i->settings.graphics.remember_window_size, v.flag); } },
     { "overlay", 0, FLAG, nullptr, "Show the performance overlay",
         [](Instance* i, const Value& v) { set(i, i->ui.show_overlay, v.flag); } },
     { "codeview-scheme", 0, ENUM, "NAME", "Disassembly color scheme",
-        [](Instance* i, const Value& v) { set(i, i->ui.codeview_color_scheme, (int)v.integer); }, codeview_values },
+        [](Instance* i, const Value& v) { set(i, i->settings.ui.codeview_color_scheme, (int)v.integer); }, codeview_values },
     { "codeview-font-scale", 0, NUMBER, "F", "Disassembly font scale",
-        [](Instance* i, const Value& v) { set(i, i->ui.codeview_font_scale, (float)v.number); } },
+        [](Instance* i, const Value& v) { set(i, i->settings.ui.codeview_font_scale, (float)v.number); } },
 #ifdef _WIN32
     { "titlebar", 0, ENUM, "STYLE", "Window titlebar style",
-        [](Instance* i, const Value& v) { set(i, i->windows_titlebar_style, (int)v.integer); }, titlebar_values },
+        [](Instance* i, const Value& v) { set(i, i->settings.ui.windows_titlebar_style, (int)v.integer); }, titlebar_values },
     { "window-borders", 0, FLAG, nullptr, "Draw a border around the window",
-        [](Instance* i, const Value& v) { set(i, i->windows_enable_borders, v.flag); } },
+        [](Instance* i, const Value& v) { set(i, i->settings.ui.windows_enable_borders, v.flag); } },
 #endif
 #ifdef IRIS_HAS_DARK_TITLEBAR
     { "dark-mode", 0, FLAG, nullptr, "Use the dark window frame",
-        [](Instance* i, const Value& v) { set(i, i->dark_titlebar, v.flag); } },
+        [](Instance* i, const Value& v) { set(i, i->settings.ui.dark_titlebar, v.flag); } },
 #endif
 
     { nullptr, 0, FLAG, nullptr, "Vulkan" },
 
     { "gpu", 0, INT, "N", "Index of the physical device to render on, -1 picks one",
-        [](Instance* i, const Value& v) { set(i, i->vk.vulkan_physical_device, (int)v.integer); } },
+        [](Instance* i, const Value& v) { set(i, i->settings.vulkan.physical_device, (int)v.integer); } },
     { "validation-layers", 0, FLAG, nullptr, "Enable the Vulkan validation layers",
-        [](Instance* i, const Value& v) { set(i, i->vk.vulkan_enable_validation_layers, v.flag); } },
+        [](Instance* i, const Value& v) { set(i, i->settings.vulkan.enable_validation_layers, v.flag); } },
 
     { nullptr, 0, FLAG, nullptr, "Diagnostics" },
 
@@ -569,11 +569,11 @@ static const Option g_options[] = {
     { "script", 0, PATH, "FILE", "Run a Lua script",
         [](Instance* i, const Value& v) { i->cli.script_path = v.text; } },
     { "log", 0, PATH, "FILE", "Write the log to FILE",
-        [](Instance* i, const Value& v) { set(i, i->paths.log_path, v.text); } },
+        [](Instance* i, const Value& v) { set(i, i->settings.logging.path, v.text); } },
     { "log-file", 0, FLAG, nullptr, "Write the log to a file",
-        [](Instance* i, const Value& v) { set(i, i->log_to_file, v.flag); } },
+        [](Instance* i, const Value& v) { set(i, i->settings.logging.to_file, v.flag); } },
     { "log-console", 0, FLAG, nullptr, "Write the log to the console",
-        [](Instance* i, const Value& v) { set(i, i->log_to_console, v.flag); } },
+        [](Instance* i, const Value& v) { set(i, i->settings.logging.to_console, v.flag); } },
 
     { nullptr, 0, FLAG, nullptr, "Configuration" },
 
@@ -842,7 +842,7 @@ static void prepare_executable(Instance* iris, const std::string& path) {
 
     iris->paths.host_elf_dir = std::filesystem::path(path).parent_path().string();
 
-    if (iris->paths.host_from_elf)
+    if (iris->settings.devices.host_from_elf)
         settings::apply_device_maps(iris);
 }
 
@@ -861,7 +861,7 @@ void boot(Instance* iris) {
                 return;
             }
 
-            if (iris->autostart)
+            if (iris->settings.system.autostart)
                 iris->debug.pause = false;
 
             return;
@@ -921,7 +921,7 @@ void boot(Instance* iris) {
         ps2::boot_file(iris->ps2, file);
     }
 
-    iris->debug.pause = !iris->autostart;
+    iris->debug.pause = !iris->settings.system.autostart;
 }
 
 static void print_entry(const std::string& syntax, const std::string& help) {

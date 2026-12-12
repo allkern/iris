@@ -128,7 +128,7 @@ void render_notification(Instance* iris, Notification* notif) {
 
     ImVec2 pos = ImVec2(x, y);
 
-    if (iris->ui.imgui_enable_viewports) {
+    if (iris->settings.ui.enable_viewports) {
         pos = ImGui::GetMainViewport()->Pos;
 
         pos.x += x;

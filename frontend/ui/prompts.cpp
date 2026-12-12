@@ -51,7 +51,7 @@ static ExitPrompt exit_prompt;
 static UnknownFilePrompt unknown_file_prompt;
 
 void request_exit_game(Instance* iris) {
-    if (!iris->ui.confirm_exit || (iris->loaded.empty() && iris->arcade_id.empty())) {
+    if (!iris->settings.ui.confirm_exit || (iris->loaded.empty() && iris->arcade_id.empty())) {
         emu::close_game(iris);
 
         return;
@@ -121,7 +121,7 @@ static void draw_exit_prompt(Instance* iris) {
 
     Spacing();
 
-    TextUnformatted(iris->library.show_on_startup || iris->ui.show_library_saved ?
+    TextUnformatted(iris->settings.library.show_on_startup || iris->ui.show_library_saved ?
         "The game will be closed and you'll return to the game library." :
         "The game will be closed."
     );
@@ -140,7 +140,7 @@ static void draw_exit_prompt(Instance* iris) {
 
     if (Button("Exit")) {
         if (exit_prompt.dont_ask)
-            iris->ui.confirm_exit = false;
+            iris->settings.ui.confirm_exit = false;
 
         emu::close_game(iris);
 
@@ -194,7 +194,7 @@ static void draw_unknown_file_prompt(Instance* iris) {
 
     if (Button("Open anyway")) {
         if (unknown_file_prompt.dont_ask)
-            iris->ui.warn_unknown_files = false;
+            iris->settings.ui.warn_unknown_files = false;
 
         if (emu::open_file_unchecked(iris, unknown_file_prompt.path))
             push_info(iris, "Failed to open file: " + unknown_file_prompt.path);

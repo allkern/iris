@@ -191,14 +191,14 @@ void init_default_mapping(Instance* iris, int id) {
 }
 
 bool init(Instance* iris) {
-    if (!iris->paths.gcdb_path.size()) {
+    if (!iris->settings.input.gcdb_path.size()) {
         iris_info(&iris->log.input, "Adding default database");
 
         load_db_default(iris);
     } else {
-        iris_info(&iris->log.input, "Adding database from file \'{}\'", iris->paths.gcdb_path.c_str());
+        iris_info(&iris->log.input, "Adding database from file \'{}\'", iris->settings.input.gcdb_path.c_str());
 
-        load_db_from_file(iris, iris->paths.gcdb_path.c_str());
+        load_db_from_file(iris, iris->settings.input.gcdb_path.c_str());
     }
 
     iris->input.input_devices[0] = new KeyboardDevice();
@@ -859,7 +859,7 @@ std::string get_default_screenshot_filename(Instance* iris) {
         iris->screenshot_counter + 1
     );
 
-    switch (iris->screenshot_format) {
+    switch (iris->settings.screenshots.format) {
         case render::PNG: str += ".png"; break;
         case render::BMP: str += ".bmp"; break;
         case render::JPG: str += ".jpg"; break;
@@ -870,13 +870,13 @@ std::string get_default_screenshot_filename(Instance* iris) {
 }
 
 int get_screenshot_jpg_quality(Instance* iris) {
-    switch (iris->screenshot_jpg_quality_mode) {
+    switch (iris->settings.screenshots.jpg_quality_mode) {
         case render::MINIMUM: return 1;
         case render::LOW:     return 25;
         case render::MEDIUM:  return 50;
         case render::HIGH:    return 90;
         case render::MAXIMUM: return 100;
-        case render::CUSTOM: return iris->screenshot_jpg_quality;
+        case render::CUSTOM: return iris->settings.screenshots.jpg_quality;
     }
 
     return 90;
@@ -916,8 +916,8 @@ bool save_screenshot(Instance* iris, std::string path) {
     void* ptr = nullptr;
     int width = 0, height = 0, offset = 0;
 
-    if (iris->screenshot_mode == render::INTERNAL) {
-        gs::renderer::Image* image = iris->screenshot_shader_processing ? &iris->vk.output_image : &iris->vk.image;
+    if (iris->settings.screenshots.mode == render::INTERNAL) {
+        gs::renderer::Image* image = iris->settings.screenshots.shader_processing ? &iris->vk.output_image : &iris->vk.image;
 
         ptr = vulkan::read_image(iris,
             image->image,
@@ -961,7 +961,7 @@ bool save_screenshot(Instance* iris, std::string path) {
 
     int r = 0;
 
-    switch (iris->screenshot_format) {
+    switch (iris->settings.screenshots.format) {
         case render::PNG:
             r = stbi_write_png(absolute_path.c_str(), width, height, 4, buf, width * 4);
             break;
@@ -1037,9 +1037,9 @@ void handle_keydown_event(Instance* iris, SDL_Event* event) {
             if (keyboard_in_use)
                 break;
 
-            iris->fullscreen = !iris->fullscreen;
+            iris->settings.graphics.fullscreen = !iris->settings.graphics.fullscreen;
 
-            SDL_SetWindowFullscreen(iris->window, iris->fullscreen ? true : false);
+            SDL_SetWindowFullscreen(iris->window, iris->settings.graphics.fullscreen ? true : false);
         } break;
 
         case SDLK_F10: {
@@ -1069,17 +1069,17 @@ void handle_keydown_event(Instance* iris, SDL_Event* event) {
             if (ImGui::GetIO().WantTextInput || keyboard_in_use)
                 break;
 
-            bool was_vsync = iris->present_mode == render::VSYNC;
+            bool was_vsync = iris->settings.graphics.present_mode == render::VSYNC;
 
-            if (iris->present_mode == render::UNCAPPED) {
-                iris->present_mode = iris->capped_present_mode;
+            if (iris->settings.graphics.present_mode == render::UNCAPPED) {
+                iris->settings.graphics.present_mode = iris->capped_present_mode;
             } else {
-                iris->capped_present_mode = iris->present_mode;
-                iris->present_mode = render::UNCAPPED;
+                iris->capped_present_mode = iris->settings.graphics.present_mode;
+                iris->settings.graphics.present_mode = render::UNCAPPED;
             }
 
-            if (was_vsync != (iris->present_mode == render::VSYNC)) {
-                imgui::set_vsync(iris, iris->present_mode == render::VSYNC);
+            if (was_vsync != (iris->settings.graphics.present_mode == render::VSYNC)) {
+                imgui::set_vsync(iris, iris->settings.graphics.present_mode == render::VSYNC);
 
                 iris->vk.swapchain_rebuild = true;
             }

@@ -55,7 +55,7 @@ bool apply_settings(Instance* iris) {
     if (!NSApp)
         return false;
 
-    NSAppearanceName name = iris->dark_titlebar ? NSAppearanceNameDarkAqua : NSAppearanceNameAqua;
+    NSAppearanceName name = iris->settings.ui.dark_titlebar ? NSAppearanceNameDarkAqua : NSAppearanceNameAqua;
 
     NSApp.appearance = [NSAppearance appearanceNamed:name];
 

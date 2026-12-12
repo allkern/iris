@@ -125,28 +125,28 @@ void log_close_file(Instance* iris) {
 void log_apply_settings(Instance* iris) {
     logger::set_level(iris->logger, iris->log_level);
 
-    if (!iris->log_to_file || iris->paths.log_path.empty()) {
+    if (!iris->settings.logging.to_file || iris->settings.logging.path.empty()) {
         log_close_file(iris);
 
         return;
     }
 
-    if (iris->log_file && iris->log_file_path == iris->paths.log_path)
+    if (iris->log_file && iris->log_file_path == iris->settings.logging.path)
         return;
 
     log_close_file(iris);
 
     std::lock_guard <std::mutex> lock(iris->log_mutex);
 
-    iris->log_file = fopen(iris->paths.log_path.c_str(), "w");
+    iris->log_file = fopen(iris->settings.logging.path.c_str(), "w");
 
     if (!iris->log_file) {
-        fmt::print(stderr, "log: couldn't open \"{}\" for writing\n", iris->paths.log_path);
+        fmt::print(stderr, "log: couldn't open \"{}\" for writing\n", iris->settings.logging.path);
 
         return;
     }
 
-    iris->log_file_path = iris->paths.log_path;
+    iris->log_file_path = iris->settings.logging.path;
 
     for (const LogEntry& entry : iris->log_history)
         log_write_file(iris, entry);

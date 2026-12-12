@@ -1154,10 +1154,10 @@ static void derive_unset_colors(ImGuiStyle& style, const ImVec4* fallback) {
 }
 
 static void set_clear_color(Instance* iris, const ImVec4& c) {
-    iris->vk.clear_value.color.float32[0] = c.x;
-    iris->vk.clear_value.color.float32[1] = c.y;
-    iris->vk.clear_value.color.float32[2] = c.z;
-    iris->vk.clear_value.color.float32[3] = 1.00f;
+    iris->settings.ui.background_color[0] = c.x;
+    iris->settings.ui.background_color[1] = c.y;
+    iris->settings.ui.background_color[2] = c.z;
+    iris->settings.ui.background_color[3] = 1.00f;
 }
 
 static void set_classic_geometry(ImGuiStyle& style) {
@@ -1299,10 +1299,10 @@ void set_theme(Instance* iris, int theme, bool set_bg_color) {
 
             if (!set_bg_color) break;
 
-            iris->vk.clear_value.color.float32[0] = 0.11f;
-            iris->vk.clear_value.color.float32[1] = 0.11f;
-            iris->vk.clear_value.color.float32[2] = 0.11f;
-            iris->vk.clear_value.color.float32[3] = 1.00f;
+            iris->settings.ui.background_color[0] = 0.11f;
+            iris->settings.ui.background_color[1] = 0.11f;
+            iris->settings.ui.background_color[2] = 0.11f;
+            iris->settings.ui.background_color[3] = 1.00f;
         } break;
 
         case Theme::IMGUI_DARK: {
@@ -1310,10 +1310,10 @@ void set_theme(Instance* iris, int theme, bool set_bg_color) {
 
             if (!set_bg_color) break;
 
-            iris->vk.clear_value.color.float32[0] = 0.11f;
-            iris->vk.clear_value.color.float32[1] = 0.11f;
-            iris->vk.clear_value.color.float32[2] = 0.11f;
-            iris->vk.clear_value.color.float32[3] = 1.00f;
+            iris->settings.ui.background_color[0] = 0.11f;
+            iris->settings.ui.background_color[1] = 0.11f;
+            iris->settings.ui.background_color[2] = 0.11f;
+            iris->settings.ui.background_color[3] = 1.00f;
         } break;
 
         case Theme::IMGUI_LIGHT: {
@@ -1321,10 +1321,10 @@ void set_theme(Instance* iris, int theme, bool set_bg_color) {
 
             if (!set_bg_color) break;
 
-            iris->vk.clear_value.color.float32[0] = 0.89f;
-            iris->vk.clear_value.color.float32[1] = 0.89f;
-            iris->vk.clear_value.color.float32[2] = 0.89f;
-            iris->vk.clear_value.color.float32[3] = 1.00f;
+            iris->settings.ui.background_color[0] = 0.89f;
+            iris->settings.ui.background_color[1] = 0.89f;
+            iris->settings.ui.background_color[2] = 0.89f;
+            iris->settings.ui.background_color[3] = 1.00f;
         } break;
 
         case Theme::IMGUI_CLASSIC: {
@@ -1332,10 +1332,10 @@ void set_theme(Instance* iris, int theme, bool set_bg_color) {
 
             if (!set_bg_color) break;
 
-            iris->vk.clear_value.color.float32[0] = 0.11f;
-            iris->vk.clear_value.color.float32[1] = 0.11f;
-            iris->vk.clear_value.color.float32[2] = 0.11f;
-            iris->vk.clear_value.color.float32[3] = 1.00f;
+            iris->settings.ui.background_color[0] = 0.11f;
+            iris->settings.ui.background_color[1] = 0.11f;
+            iris->settings.ui.background_color[2] = 0.11f;
+            iris->settings.ui.background_color[3] = 1.00f;
         } break;
 
         case Theme::CHERRY: {
@@ -1394,10 +1394,10 @@ void set_theme(Instance* iris, int theme, bool set_bg_color) {
 
             if (!set_bg_color) break;
 
-            iris->vk.clear_value.color.float32[0] = 0.20f * 0.5f;
-            iris->vk.clear_value.color.float32[1] = 0.22f * 0.5f;
-            iris->vk.clear_value.color.float32[2] = 0.27f * 0.5f;
-            iris->vk.clear_value.color.float32[3] = 1.00f;
+            iris->settings.ui.background_color[0] = 0.20f * 0.5f;
+            iris->settings.ui.background_color[1] = 0.22f * 0.5f;
+            iris->settings.ui.background_color[2] = 0.27f * 0.5f;
+            iris->settings.ui.background_color[3] = 1.00f;
         } break;
 
         case Theme::SOURCE: {
@@ -1456,10 +1456,10 @@ void set_theme(Instance* iris, int theme, bool set_bg_color) {
 
             if (!set_bg_color) break;
 
-            iris->vk.clear_value.color.float32[0] = 0.13f;
-            iris->vk.clear_value.color.float32[1] = 0.15f;
-            iris->vk.clear_value.color.float32[2] = 0.11f;
-            iris->vk.clear_value.color.float32[3] = 1.00f;
+            iris->settings.ui.background_color[0] = 0.13f;
+            iris->settings.ui.background_color[1] = 0.15f;
+            iris->settings.ui.background_color[2] = 0.11f;
+            iris->settings.ui.background_color[3] = 1.00f;
         } break;
     }
 
@@ -1770,7 +1770,7 @@ bool init(Instance* iris) {
         return false;
     }
 
-    if (!setup_vulkan_window(iris, &iris->vk.main_window_data, iris->window_width, iris->window_height, iris->present_mode == render::VSYNC)) {
+    if (!setup_vulkan_window(iris, &iris->vk.main_window_data, iris->window_width, iris->window_height, iris->settings.graphics.present_mode == render::VSYNC)) {
         iris_error(&iris->log.imgui, "Failed to setup Vulkan window");
 
         return false;
@@ -1785,7 +1785,7 @@ bool init(Instance* iris) {
     io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;     // Enable Keyboard Controls
     io.ConfigFlags |= ImGuiConfigFlags_DockingEnable;         // Enable Docking
 
-    if (iris->ui.imgui_enable_viewports) {
+    if (iris->settings.ui.enable_viewports) {
         io.ConfigFlags |= ImGuiConfigFlags_ViewportsEnable;
         io.ConfigViewportsNoDecoration = false;
         io.ConfigViewportsNoAutoMerge = true;
@@ -1797,7 +1797,7 @@ bool init(Instance* iris) {
     ImGuiStyle& style = ImGui::GetStyle();
     style.ScaleAllSizes(iris->vk.main_scale);
     style.FontScaleDpi = iris->vk.main_scale;
-    style.FontScaleMain = iris->ui.ui_scale;
+    style.FontScaleMain = iris->settings.ui.scale;
 
     io.ConfigDpiScaleFonts = true;
     io.ConfigDpiScaleViewports = true;
@@ -1841,8 +1841,8 @@ bool init(Instance* iris) {
         return false;
     }
 
-    set_theme(iris, iris->ui.theme, false);
-    set_codeview_scheme(iris, iris->ui.codeview_color_scheme);
+    set_theme(iris, iris->settings.ui.theme, false);
+    set_codeview_scheme(iris, iris->settings.ui.codeview_color_scheme);
 
     // Initialize our pipeline
     VkShaderModule vert_shader = create_shader(iris, (uint32_t*)g_vertex_shader_data, g_vertex_shader_size);

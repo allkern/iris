@@ -92,7 +92,7 @@ void show_status_bar(Instance* iris) {
         SetCursorPosX(5.0);
 
         if (!iris->vk.image.image) {
-            Text("%s", renderers[iris->renderer_backend]);
+            Text("%s", renderers[iris->settings.graphics.renderer_backend]);
             SeparatorEx(ImGuiSeparatorFlags_Vertical);
             Text("No image");
             SeparatorEx(ImGuiSeparatorFlags_Vertical);
@@ -104,7 +104,7 @@ void show_status_bar(Instance* iris) {
             Text("%s", buf);
         } else {
             // | %dx%d | %dx%d | %s | %dbpp | %.1f fps",
-            Text("%s", renderers[iris->renderer_backend]);
+            Text("%s", renderers[iris->settings.graphics.renderer_backend]);
             SeparatorEx(ImGuiSeparatorFlags_Vertical);
             Text("%dx%d", iris->render_width, iris->render_height);
             SeparatorEx(ImGuiSeparatorFlags_Vertical);
