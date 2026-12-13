@@ -71,6 +71,10 @@ public:
         return false;
     }
 
+    bool operator==(const bidirectional_map& other) const {
+        return m_forward_map == other.m_forward_map;
+    }
+
     void clear() {
         m_forward_map.clear();
         m_reverse_map.clear();

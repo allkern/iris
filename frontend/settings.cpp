@@ -81,7 +81,7 @@ bool parse_mappings_file(Instance* iris) {
             // printf("entry: %d -> %d\n", std::stoull(input_map.first.data()), input_map.second.as_integer()->get());
         }
 
-        iris->input.input_maps.push_back(input_mapping);
+        iris->settings.input.maps.push_back(input_mapping);
     }
 
     return true;
@@ -431,8 +431,9 @@ bool parse_toml_settings(Instance* iris, bool reset) {
     iris->settings.shaders.enabled = tbl["shaders"]["enable"].value_or(false);
 
     if (shaders) {
-        for (int i = 0; i < shaders->size(); i++)
+        for (int i = 0; i < shaders->size(); i++) {
             iris->vk.shader_passes_pending.push_back(shaders->at(i).as_string()->get());
+        }
     }
 
     return parse_mappings_file(iris);
@@ -921,7 +922,7 @@ void save(Instance* iris) {
 
     toml::table mappings_tbl {};
 
-    for (auto& map : iris->input.input_maps) {
+    for (auto& map : iris->settings.input.maps) {
         toml::table map_tbl { { map.name, toml::table {} } };
 
         for (auto& entry : map.map.forward_map()) {

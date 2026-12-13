@@ -28,6 +28,7 @@
 #pragma once
 
 #include <string>
+#include <vector>
 
 #include "applet.hpp"
 
@@ -48,35 +49,29 @@ struct SettingsWindow : Applet {
 
     bool begin() override;
     void end() override;
+    void on_init() override;
     void on_open() override;
     void on_render() override;
-
-    void sync_paths();
-    bool paths_dirty() const;
-
     bool dirty() const;
     bool can_apply() const;
     void sync_draft();
     void apply();
     void discard();
+    void preview();
+    bool page_dirty(int page) const;
+    bool restart_required() const;
+    std::vector <const char*> page_overrides(int page) const;
+    void render_override_notice();
     void render_footer(float footer_top);
     void draw_close_prompt();
 
     int selected = 0;
 
+    Settings startup;
     Settings base;
     Settings draft;
 
     bool close_prompt_pending = false;
-
-    std::string bios_buf;
-    std::string arcade_bios_bufs[emu::ARCADE_BIOS_COUNT];
-    std::string rom1_buf;
-    std::string rom2_buf;
-    std::string nvram_buf;
-    std::string hdd_buf;
-    std::string flash_buf;
-    std::string wega_nand_bufs[2];
 };
 
 }

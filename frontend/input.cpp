@@ -94,7 +94,7 @@ bool load_db_from_file(Instance* iris, const char* path) {
 #define IEVENT(event, id, mod) \
     (((uint64_t)event << 32) | (((id & 0xf0000fff) | ((mod & 0xffff) << 12)) & 0xffffffff))
 
-static void build_default_mapping(Mapping& map, int id) {
+void build_default_mapping(Mapping& map, int id) {
     if (id == 0) {
         map.name = "Keyboard (default)";
 
@@ -187,7 +187,7 @@ static void build_default_mapping(Mapping& map, int id) {
 }
 
 void init_default_mapping(Instance* iris, int id) {
-    build_default_mapping(iris->input.input_maps[id], id);
+    build_default_mapping(iris->settings.input.maps[id], id);
 }
 
 bool init(Instance* iris) {
@@ -203,32 +203,32 @@ bool init(Instance* iris) {
 
     iris->input.input_devices[0] = new KeyboardDevice();
 
-    if (iris->input.input_maps.size() == 0) {
+    if (iris->settings.input.maps.size() == 0) {
         Mapping keyboard, gamepad;
 
         build_default_mapping(keyboard, 0);
         build_default_mapping(gamepad, 1);
 
-        iris->input.input_maps.push_back(keyboard);
-        iris->input.input_maps.push_back(gamepad);
+        iris->settings.input.maps.push_back(keyboard);
+        iris->settings.input.maps.push_back(gamepad);
     }
 
 #undef IEVENT
 
     // Ensure default mappings are in the correct order
-    if (iris->input.input_maps[0].name == "Gamepad (default)") {
-        auto map = iris->input.input_maps[0];
+    if (iris->settings.input.maps[0].name == "Gamepad (default)") {
+        auto map = iris->settings.input.maps[0];
 
-        iris->input.input_maps[0] = iris->input.input_maps[1];
-        iris->input.input_maps[1] = map;
+        iris->settings.input.maps[0] = iris->settings.input.maps[1];
+        iris->settings.input.maps[1] = map;
     }
 
-    for (int i = 0; i < 2 && i < (int)iris->input.input_maps.size(); i++) {
+    for (int i = 0; i < 2 && i < (int)iris->settings.input.maps.size(); i++) {
         Mapping defaults;
 
         build_default_mapping(defaults, i);
 
-        Mapping& map = iris->input.input_maps[i];
+        Mapping& map = iris->settings.input.maps[i];
 
         int added = 0;
 
@@ -261,7 +261,7 @@ InputAction* get_input_action(Instance* iris, int slot, uint64_t input) {
     if (iris->input.input_map[slot] == -1)
         return nullptr;
 
-    return iris->input.input_maps[iris->input.input_map[slot]].map.get_value(input);
+    return iris->settings.input.maps[iris->input.input_map[slot]].map.get_value(input);
 }
 
 static inline void change_button(Instance* iris, int slot, float value, uint32_t button) {

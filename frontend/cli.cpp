@@ -72,12 +72,19 @@ struct Option {
     bool early;
 };
 
+static const char* current_option = "";
+
 template <typename T> static void set(Instance* iris, T& field, T value) {
     T previous = field;
 
     field = value;
 
-    iris->cli.overrides.push_back([&field, previous, value](bool restore) {
+    Override entry;
+
+    entry.field = &field;
+    entry.option = current_option;
+
+    entry.apply = [&field, previous, value](bool restore) {
         if (restore) {
             if (field == value)
                 field = previous;
@@ -85,7 +92,13 @@ template <typename T> static void set(Instance* iris, T& field, T value) {
             if (field == previous)
                 field = value;
         }
-    });
+    };
+
+    entry.active = [&field, value]() {
+        return field == value;
+    };
+
+    iris->cli.overrides.push_back(std::move(entry));
 }
 
 static const EnumValue system_values[] = {
@@ -698,17 +711,25 @@ static bool parse_value(const Option& opt, const std::string& text, Value& value
     return true;
 }
 
+static void run(Instance* iris, const Option* opt, const Value& value) {
+    current_option = opt->name ? opt->name : "";
+
+    opt->apply(iris, value);
+
+    current_option = "";
+}
+
 static void queue(Instance* iris, const Option* opt, const Value& value) {
     if (!opt->apply)
         return;
 
     if (opt->early) {
-        opt->apply(iris, value);
+        run(iris, opt, value);
 
         return;
     }
 
-    iris->cli.pending.push_back([opt, value](Instance* i) { opt->apply(i, value); });
+    iris->cli.pending.push_back([opt, value](Instance* i) { run(i, opt, value); });
 }
 
 static bool parse_short(Instance* iris, const std::string& arg, int& i, int argc, const char* argv[]) {
@@ -829,12 +850,12 @@ void apply(Instance* iris) {
 
 void unapply(Instance* iris) {
     for (auto it = iris->cli.overrides.rbegin(); it != iris->cli.overrides.rend(); ++it)
-        (*it)(true);
+        it->apply(true);
 }
 
 void reapply(Instance* iris) {
     for (const auto& entry : iris->cli.overrides)
-        entry(false);
+        entry.apply(false);
 }
 
 static void prepare_executable(Instance* iris, const std::string& path) {

@@ -40,6 +40,7 @@
 
 #include "emu.hpp"
 #include "imgui.hpp"
+#include "input.hpp"
 #include "platform.hpp"
 #include "render.hpp"
 #include "slirp.hpp"
@@ -108,13 +109,13 @@ struct MagicGateSettings {
 
 struct PathSettings {
     std::string bios_path = "";
-    std::string arcade_bios_paths[emu::ARCADE_BIOS_COUNT] = {};
+    std::array <std::string, emu::ARCADE_BIOS_COUNT> arcade_bios_paths = {};
     std::string rom1_path = "";
     std::string rom2_path = "";
     std::string nvram_path = "";
     std::string flash_path = "";
     std::string hdd_path = "";
-    std::string wega_nand_paths[2] = {};
+    std::array <std::string, 2> wega_nand_paths = {};
     bool auto_paths = true;
 
     bool operator==(const PathSettings&) const = default;
@@ -124,6 +125,7 @@ struct InputSettings {
     std::string gcdb_path = "";
     float pointer_sensitivity = 1.0f;
     bool arcade_pointer_grab = false;
+    std::vector <Mapping> maps;
 
     bool operator==(const InputSettings&) const = default;
 };
@@ -166,7 +168,7 @@ struct UiSettings {
     bool enable_viewports = true;
     bool confirm_exit = true;
     bool warn_unknown_files = true;
-    float background_color[4] = { 11 / 255.0f, 11 / 255.0f, 13 / 255.0f, 1.0f };
+    std::array <float, 4> background_color = { 11 / 255.0f, 11 / 255.0f, 13 / 255.0f, 1.0f };
     int codeview_color_scheme = 0;
     float codeview_font_scale = 1.0f;
     bool codeview_use_theme_background = true;

@@ -222,7 +222,6 @@ struct Instance {
         uint64_t double_click_counter = 0;
         InputDevice* input_devices[2] = { nullptr };
         std::unordered_map <SDL_JoystickID, SDL_Gamepad*> gamepads;
-        std::vector <Mapping> input_maps = {};
         int input_map[2] = { -1, -1 };
         int usb_devices[2] = { usb::USB_DEVICE_NONE, usb::USB_DEVICE_NONE };
         std::string usb_msd_paths[2] = { "", "" };
@@ -336,7 +335,6 @@ struct Instance {
     } updates;
 
     Settings settings;
-
     Applets applets;
 
     cli::State cli;

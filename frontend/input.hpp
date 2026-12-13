@@ -216,11 +216,14 @@ enum InputAction : uint32_t {
 struct Mapping {
     std::string name;
     bidirectional_map <uint64_t, InputAction> map;
+
+    bool operator==(const Mapping&) const = default;
 };
 
 namespace input {
     bool init(Instance* iris);
     void init_default_mapping(Instance* iris, int id);
+    void build_default_mapping(Mapping& map, int id);
     void load_db_default(Instance* iris);
     bool load_db_from_file(Instance* iris, const char* path);
     InputAction* get_input_action(Instance* iris, int slot, uint64_t input);

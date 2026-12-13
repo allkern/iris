@@ -370,8 +370,8 @@ static void render_fsr_pass(Instance* iris, VkCommandBuffer command_buffer, shad
     info.framebuffer = iris->vk.fsr_targets[index].framebuffer;
     info.renderArea.extent.width = iris->vk.fsr_width;
     info.renderArea.extent.height = iris->vk.fsr_height;
-    VkClearValue clear = background_color(iris);
 
+    VkClearValue clear = background_color(iris);
     info.clearValueCount = 1;
     info.pClearValues = &clear;
 
@@ -862,7 +862,6 @@ void render_shader_passes(Instance* iris, VkCommandBuffer command_buffer, VkImag
         info.renderArea.extent.height = iris->vk.image.height;
 
         VkClearValue clear = background_color(iris);
-
         info.clearValueCount = 1;
         info.pClearValues = &clear;
 

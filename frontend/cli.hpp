@@ -37,9 +37,16 @@ struct Instance;
 
 namespace cli {
 
+struct Override {
+    const void* field = nullptr;
+    const char* option = "";
+    std::function <void(bool)> apply;
+    std::function <bool()> active;
+};
+
 struct State {
     std::vector <std::function <void(Instance*)>> pending = {};
-    std::vector <std::function <void(bool)>> overrides = {};
+    std::vector <Override> overrides = {};
     std::vector <std::string> shaders = {};
     std::string open_path = "";
     std::string script_path = "";
