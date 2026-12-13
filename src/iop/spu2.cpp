@@ -469,6 +469,17 @@ void write_attr(Spu2* spu2, int c, uint64_t data) {
     }
 }
 
+void write_admas(Spu2* spu2, int c, uint64_t data) {
+    const bool was_active = (spu2->c[c].admas & (1 << c)) != 0;
+    const bool is_active = (data & (1 << c)) != 0;
+
+    spu2->c[c].admas = data;
+
+    if (was_active && !is_active) {
+        iop::dma::flush_spu_adma(spu2->hw.dma, c);
+    }
+}
+
 uint16_t get_voice_envx(Spu2* spu2, int c, int v) {
 #if !SPU2_SYNC
     env_catchup(spu2, c, v);
@@ -722,7 +733,7 @@ void write16(Spu2* spu2, uint32_t addr, uint64_t data) {
             case 0x1AA: WRITEL(core, tsa); spu2->c[core].tsa &= 0xfffff; return;
             case 0x1AC: write_data(spu2, core, data); return;
             case 0x1AE: spu2->c[core].ctrl = data; return;
-            case 0x1B0: spu2->c[core].admas = data; return;
+            case 0x1B0: write_admas(spu2, core, data); return;
         }
     }
 

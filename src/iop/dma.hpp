@@ -97,7 +97,9 @@ struct Channel {
     int32_t transfer_size;
 
     int adma_remaining;
-    int adma_cpb;
+    int64_t adma_end;
+    int64_t adma_step_cycles;
+    int64_t adma_deadline;
 };
 
 struct Dma {
@@ -164,6 +166,7 @@ void end_sio2_out_transfer(Dma* dma);
 
 void handle_spu1_adma(Dma* dma);
 void handle_spu2_adma(Dma* dma);
+void flush_spu_adma(Dma* dma, int core);
 
 void end_spu1_transfer(Dma* dma);
 void end_spu2_transfer(Dma* dma);

@@ -396,12 +396,32 @@ void spu1_dma_irq_event_handler(void* udata, int overshoot) {
 }
 
 #define ADMA_MADR_STEP 0x100
+#define ADMA_SPU_BUFFER_SIZE 0x800
 
 static void spu1_adma_advance_handler(void* udata, int overshoot);
 static void spu2_adma_advance_handler(void* udata, int overshoot);
 
-static void spu_adma_advance(Dma* dma, int ch, void (*cb)(void*, int)) {
+static void spu_adma_schedule_step(Dma* dma, Channel* c, void (*cb)(void*, int)) {
+    scheduler::Event event;
+
+    event.callback = cb;
+    event.cycles = c->adma_step_cycles;
+    event.name = "SPU ADMA MADR advance";
+    event.udata = dma;
+
+    c->adma_deadline = dma->hw.sched->now + c->adma_step_cycles;
+
+    scheduler::schedule(dma->hw.sched, event);
+}
+
+static void spu_adma_advance(Dma* dma, int ch, int overshoot, void (*cb)(void*, int)) {
     Channel* c = &dma->channels[ch];
+
+    const bool is_stale_step = (dma->hw.sched->now + overshoot) != c->adma_deadline;
+
+    if (is_stale_step) {
+        return;
+    }
 
     if (!(c->chcr & 0x1000000)) {
         c->adma_remaining = 0;
@@ -423,43 +443,40 @@ static void spu_adma_advance(Dma* dma, int ch, void (*cb)(void*, int)) {
         return;
     }
 
-    int next = (c->adma_remaining < ADMA_MADR_STEP) ? c->adma_remaining : ADMA_MADR_STEP;
-
-    scheduler::Event event;
-
-    event.callback = cb;
-    event.cycles = (long)next * c->adma_cpb;
-    event.name = "SPU ADMA MADR advance";
-    event.udata = dma;
-
-    scheduler::schedule(dma->hw.sched, event);
+    spu_adma_schedule_step(dma, c, cb);
 }
 
 static void spu1_adma_advance_handler(void* udata, int overshoot) {
-    spu_adma_advance((Dma*)udata, SPU1, spu1_adma_advance_handler);
+    spu_adma_advance((Dma*)udata, SPU1, overshoot, spu1_adma_advance_handler);
 }
 
 static void spu2_adma_advance_handler(void* udata, int overshoot) {
-    spu_adma_advance((Dma*)udata, SPU2, spu2_adma_advance_handler);
+    spu_adma_advance((Dma*)udata, SPU2, overshoot, spu2_adma_advance_handler);
+}
+
+void flush_spu_adma(Dma* dma, int core) {
+    Channel* c = &dma->channels[core ? SPU2 : SPU1];
+
+    c->adma_end = 0;
 }
 
 static void spu_adma_start_tracking(Dma* dma, int ch, uint32_t madr_start, uint32_t size, int cpb, void (*cb)(void*, int)) {
     Channel* c = &dma->channels[ch];
 
+    int64_t now = dma->hw.sched->now;
+    int64_t buffer_cycles = (int64_t)ADMA_SPU_BUFFER_SIZE * cpb;
+    int64_t start = std::clamp(c->adma_end, now, now + buffer_cycles);
+
+    c->adma_end = start + (int64_t)size * cpb;
+
+    int64_t complete = std::max(now + 1, c->adma_end - buffer_cycles);
+    int64_t steps = std::max<int64_t>(1, (size + ADMA_MADR_STEP - 1) / ADMA_MADR_STEP);
+
     c->madr = madr_start;
     c->adma_remaining = size;
-    c->adma_cpb = cpb;
+    c->adma_step_cycles = std::max<int64_t>(1, (complete - now) / steps);
 
-    int first = (size < ADMA_MADR_STEP) ? size : ADMA_MADR_STEP;
-
-    scheduler::Event event;
-
-    event.callback = cb;
-    event.cycles = (long)first * cpb;
-    event.name = "SPU ADMA MADR advance";
-    event.udata = dma;
-
-    scheduler::schedule(dma->hw.sched, event);
+    spu_adma_schedule_step(dma, c, cb);
 }
 
 static void handle_spu1_pif3_transfer(Dma* dma) {
