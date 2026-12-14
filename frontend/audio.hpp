@@ -27,6 +27,8 @@
 
 #pragma once
 
+#include <cstdint>
+
 #include <SDL3/SDL.h>
 
 namespace iris {
@@ -34,6 +36,17 @@ namespace iris {
 struct Instance;
 
 namespace audio {
+    struct AdmaStream {
+        double position = 0.0;
+        double low = 0.0;
+        uint32_t window_min = 0;
+        uint32_t window_frames = 0;
+        uint32_t burst = 0;
+        uint32_t last_write = 0;
+        uint32_t idle_frames = 0;
+        bool playing = false;
+    };
+
     bool init(Instance* iris);
     void close(Instance* iris);
     void update(void* udata, SDL_AudioStream* stream, int additional_amount, int total_amount);

@@ -41,11 +41,13 @@ inline constexpr auto RAM_SIZE = 0x100000; // 2 MB
 
 // SPU2 generation mode:
 //   1 = synchronous: the voice mix is produced on the emulation thread, one
-//       sample per 768 IOP cycles, into the ring buffer below which the audio
-//       thread drains. Accurate envelope/IRQ timing, but underruns (crackles)
-//       whenever the emulator can't sustain full speed.
+//       sample per 768 IOP cycles, into the SPSC ring below which the audio
+//       thread drains. Accurate envelope/IRQ timing, but underruns if we're
+//       not running at full speed
 //   0 = asynchronous: the audio thread generates the mix on demand. Cheaper
-//       and gap-free under load, at the cost of envelope-timing accuracy.
+//       and can never underrun. Works fine for most games except e.g. Ace Combat 04
+//       and the intro on Ridge Racer V, which stream audio through SPU2 voices
+//       rather than ADMA
 #define SPU2_SYNC 0
 
 inline constexpr auto IOP_CLOCK_DIVIDER = 8;
@@ -251,8 +253,8 @@ struct Core {
     Sample* adma_buffer;
 
     uint32_t adma_buffer_max_size;
-    uint32_t adma_write;
-    uint32_t adma_read;
+    std::atomic <uint32_t> adma_write = 0;
+    std::atomic <uint32_t> adma_read = 0;
     uint32_t adma_fill;
     int adma_hifi;
 };
@@ -285,8 +287,8 @@ struct Spu2 {
     std::atomic <uint32_t> deferred_irq = 0;
 
     Sample out_buffer[OUT_BUFFER_SIZE];
-    volatile uint32_t out_write;
-    volatile uint32_t out_read;
+    std::atomic <uint32_t> out_write = 0;
+    std::atomic <uint32_t> out_read = 0;
 
     logger::Logger* logger = nullptr;
     size_t logger_id = 0;

@@ -1562,23 +1562,23 @@ void tick(Spu2* spu2, int cycles) {
 
         Sample s = render_sample(spu2, 0);
 
-        uint32_t w = spu2->out_write;
+        uint32_t w = spu2->out_write.load(std::memory_order_relaxed);
 
-        if ((w - spu2->out_read) < OUT_BUFFER_SIZE) {
+        if ((w - spu2->out_read.load(std::memory_order_acquire)) < OUT_BUFFER_SIZE) {
             spu2->out_buffer[w & (OUT_BUFFER_SIZE - 1)] = s;
-            spu2->out_write = w + 1;
+            spu2->out_write.store(w + 1, std::memory_order_release);
         }
     }
 }
 
 int pop_sample(Spu2* spu2, Sample* out) {
-    uint32_t r = spu2->out_read;
+    uint32_t r = spu2->out_read.load(std::memory_order_relaxed);
 
-    if (r == spu2->out_write)
+    if (r == spu2->out_write.load(std::memory_order_acquire))
         return 0;
 
     *out = spu2->out_buffer[r & (OUT_BUFFER_SIZE - 1)];
-    spu2->out_read = r + 1;
+    spu2->out_read.store(r + 1, std::memory_order_release);
 
     return 1;
 }
@@ -1617,12 +1617,12 @@ int adma_write(Spu2* spu2, int core, uint16_t* buf, uint32_t size) {
     uint32_t words = size >> 1;
     uint32_t cap = c->adma_buffer_max_size;
     uint32_t mask = cap - 1;
-    uint32_t write = c->adma_write;
+    uint32_t write = c->adma_write.load(std::memory_order_relaxed);
     uint32_t read = 0;
 
     for (uint32_t i = 0; i < words; i++) {
         if (c->adma_fill == 0) {
-            read = __atomic_load_n(&c->adma_read, __ATOMIC_ACQUIRE);
+            read = c->adma_read.load(std::memory_order_acquire);
 
             if ((cap - (write - read)) < 256)
                 break;
@@ -1645,7 +1645,7 @@ int adma_write(Spu2* spu2, int core, uint16_t* buf, uint32_t size) {
             c->adma_fill = 0;
             write += c->adma_hifi ? 128 : 256;
 
-            __atomic_store_n(&c->adma_write, write, __ATOMIC_RELEASE);
+            c->adma_write.store(write, std::memory_order_release);
         }
     }
 
