@@ -1450,6 +1450,10 @@ static int16_t reverb_channel(Spu2* spu2, int core, int R, int32_t in_sample) {
 #define MMIX_SINR  (1 << 2)
 #define MMIX_SINEL (1 << 1)
 #define MMIX_SINER (1 << 0)
+#define MMIX_MINL  (1 << 7)
+#define MMIX_MINR  (1 << 6)
+#define MMIX_MINEL (1 << 5)
+#define MMIX_MINER (1 << 4)
 
 static Sample render_sample(Spu2* spu2, int adma_enable);
 
@@ -1488,6 +1492,26 @@ static Sample render_sample(Spu2* spu2, int adma_enable) {
             if ((cc->vmixer >> i) & 1) effect_r += v.s16[1];
         }
 
+        uint16_t idx = cc->cb_memout_addr;
+        uint32_t memin_l = 0x2000 + (c << 10) + idx;
+        uint32_t memin_r = memin_l + 0x200;
+
+        check_irq(spu2, memin_l);
+        check_irq(spu2, memin_r);
+
+        const bool is_adma = (cc->admas & (1 << c)) != 0;
+        const bool is_bypass = (c == 0) && adma_is_bitstream(spu2);
+
+        if (!is_adma && !is_bypass) {
+            int32_t in_l = RMUL((int16_t)spu2->ram[memin_l], (int16_t)cc->bvoll);
+            int32_t in_r = RMUL((int16_t)spu2->ram[memin_r], (int16_t)cc->bvolr);
+
+            if (cc->mmix & MMIX_MINL)  direct_l += in_l;
+            if (cc->mmix & MMIX_MINR)  direct_r += in_r;
+            if (cc->mmix & MMIX_MINEL) effect_l += in_l;
+            if (cc->mmix & MMIX_MINER) effect_r += in_r;
+        }
+
         if (c == 1) {
             int32_t ext_l = RMUL(core_l[0], (int16_t)cc->avoll);
             int32_t ext_r = RMUL(core_r[0], (int16_t)cc->avolr);
@@ -1499,7 +1523,6 @@ static Sample render_sample(Spu2* spu2, int adma_enable) {
         }
 
         // MEMOUT
-        uint16_t idx = cc->cb_memout_addr;
         uint32_t mbase = c ? 0x1800 : 0x1000;
 
         spu2->ram[mbase + 0x000 + idx] = clamp16(direct_l); check_irq(spu2, mbase + 0x000 + idx);
