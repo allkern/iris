@@ -1626,6 +1626,42 @@ int adma_is_hifi(Spu2* spu2) {
     return (spu2->spdif_out & 0x4) != 0;
 }
 
+static inline float volume_gain(uint16_t volume) {
+    return (float)(int16_t)volume / 32768.0f;
+}
+
+void adma_gain(Spu2* spu2, int c, float* l, float* r) {
+    const bool is_bypass = (c == 0) && adma_is_bitstream(spu2);
+
+    if (is_bypass) {
+        *l = 1.0f;
+        *r = 1.0f;
+
+        return;
+    }
+
+    Core* cc = &spu2->c[c];
+
+    float gl = (cc->mmix & MMIX_MINL) ? volume_gain(cc->bvoll) : 0.0f;
+    float gr = (cc->mmix & MMIX_MINR) ? volume_gain(cc->bvolr) : 0.0f;
+
+    gl *= volume_gain(cc->mvolxl);
+    gr *= volume_gain(cc->mvolxr);
+
+    if (c == 0) {
+        Core* c1 = &spu2->c[1];
+
+        gl *= (c1->mmix & MMIX_SINL) ? volume_gain(c1->avoll) : 0.0f;
+        gr *= (c1->mmix & MMIX_SINR) ? volume_gain(c1->avolr) : 0.0f;
+
+        gl *= volume_gain(c1->mvolxl);
+        gr *= volume_gain(c1->mvolxr);
+    }
+
+    *l = gl;
+    *r = gr;
+}
+
 void start_adma(Spu2* spu2, int c) {
     spu2->c[c].adma_playing = 0;
     spu2->c[c].memin_read_addr = 0;

@@ -313,6 +313,7 @@ int adma_write(Spu2* spu2, int c, uint16_t* buf, uint32_t size);
 int is_adma_active(Spu2* spu2, int c);
 int adma_is_bitstream(Spu2* spu2);
 int adma_is_hifi(Spu2* spu2);
+void adma_gain(Spu2* spu2, int c, float* l, float* r);
 uint16_t read_data(Spu2* spu2, int c);
 
 }

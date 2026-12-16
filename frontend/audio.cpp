@@ -144,6 +144,7 @@ void update_adma(void* userdata, SDL_AudioStream* stream, int additional_amount,
     uint32_t read[2], avail[2];
     double position[2], step[2];
     bool started[2], playing[2];
+    float gain_l[2], gain_r[2];
 
     double base_step = (double)spu2->sample_rate / OUTPUT_RATE;
 
@@ -155,6 +156,8 @@ void update_adma(void* userdata, SDL_AudioStream* stream, int additional_amount,
         playing[c] = s->playing;
         position[c] = s->position;
         step[c] = base_step * adma_rate_ratio(s, frames);
+
+        spu2::adma_gain(spu2, c, &gain_l[c], &gain_r[c]);
     }
 
     uint32_t mask = spu2->c[0].adma_buffer_max_size - 1;
@@ -187,8 +190,8 @@ void update_adma(void* userdata, SDL_AudioStream* stream, int additional_amount,
                 b = spu2->c[c].adma_buffer[(read[c] + index + 1) & mask];
             }
 
-            l += (int32_t)(a.s16[0] + (b.s16[0] - a.s16[0]) * weight);
-            r += (int32_t)(a.s16[1] + (b.s16[1] - a.s16[1]) * weight);
+            l += (int32_t)((a.s16[0] + (b.s16[0] - a.s16[0]) * weight) * gain_l[c]);
+            r += (int32_t)((a.s16[1] + (b.s16[1] - a.s16[1]) * weight) * gain_r[c]);
 
             position[c] += step[c];
         }
