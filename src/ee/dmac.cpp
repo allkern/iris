@@ -2391,7 +2391,21 @@ static inline void handle_channel_start(Dmac* dmac, uint32_t addr) {
             handle_gif_transfer(dmac);
         } return;
         case 0xB000: handle_ipu_from_transfer(dmac); return;
-        case 0xB400: handle_ipu_to_transfer(dmac); return;
+        case 0xB400: {
+            // Note: Normal mode with QWC=0 *sometimes* writes a qword.
+            //       The last FMV on Worms 4 actually depends on this for
+            //       whatever reason, the IPU expects to read 1 extra qword
+            //       at the end of the stream. QWC=0 could write nothing or
+            //       it could write 1 qw, which probably eventually happens
+            //       on real hardware. Since most likely nothing else depends
+            //       on this behavior, we'll just make it always write 1 qword.
+            //       There's even a ps2autotest (testSizeZero) for this at:
+            //       https://github.com/unknownbrackets/ps2autotests/blob/master/tests/dma/spr/normal.cpp
+            if ((mode == 0) && (c->qwc == 0))
+                c->qwc = 1;
+
+            handle_ipu_to_transfer(dmac);
+        } return;
         case 0xC000: handle_sif0_transfer(dmac); return;
         case 0xC400: handle_sif1_transfer(dmac); return;
         case 0xC800: handle_sif2_transfer(dmac); return;
