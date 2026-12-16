@@ -79,11 +79,12 @@ static uint32_t prepare_adma_stream(spu2::Core* core, AdmaStream* s, uint32_t fr
         s->burst = std::max(s->burst, delta);
     }
 
+    const uint32_t cap = core->adma_buffer_max_size;
     uint32_t start = std::clamp(s->burst + frames + ADMA_SAFETY_FRAMES, ADMA_START_FRAMES, cap / 2);
     uint32_t limit = std::clamp(start + s->burst, ADMA_MAX_FRAMES, cap);
 
     // The stream is either desynced or over the sample count limit
-    if (avail > core->adma_buffer_max_size) {
+    if (avail > cap) {
         *read = write;
         avail = 0;
     } else if (avail > limit) {

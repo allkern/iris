@@ -309,16 +309,12 @@ void write_kon(Spu2* spu2, int c, int h, uint64_t data) {
         v->h[0] = 0;
         v->h[1] = 0;
 
-        for (int i = 0; i < 28; i++)
+        for (int i = 0; i < ADPCM_HISTORY + ADPCM_SAMPLES; i++)
             v->buf[i] = 0;
 
         v->loop_start = 0;
         v->loop = 0;
         v->loop_end = 0;
-        v->prev_sample_index = 0;
-
-        for (int i = 0; i < 4; i++)
-            v->s[i] = 0;
 
         v->adsr_cycles_left = 0;
         v->adsr_phase = 0;
@@ -940,6 +936,16 @@ void decode_adpcm_block(Spu2* spu2, Voice* v) {
     int shift_factor = (hdr & 0xf);
     int coef_index = ((hdr >> 4) & 0x7);
 
+    const bool is_reserved_shift = shift_factor > 12;
+
+    if (is_reserved_shift) {
+        shift_factor = 9;
+    }
+
+    for (int i = 0; i < ADPCM_HISTORY; i++) {
+        v->buf[i] = v->buf[ADPCM_SAMPLES + i];
+    }
+
     if (coef_index > 4) {
         // iris_debug(spu2, "Invalid ADPCM coefficient index {}", coef_index);
 
@@ -967,7 +973,7 @@ void decode_adpcm_block(Spu2* spu2, Voice* v) {
 
         v->h[1] = v->h[0];
         v->h[0] = t;
-        v->buf[i] = t;
+        v->buf[ADPCM_HISTORY + i] = t;
 
         // iris_debug(spu2, "buf[{}]={:04x} n={:04x} nax={:08x}", i, s, n, v->nax);
     }
@@ -1260,13 +1266,7 @@ Sample get_voice_sample(Spu2* spu2, int cr, int vc) {
         decode_adpcm_block(spu2, v);
     }
 
-    if (v->prev_sample_index != sample_index) {
-        v->s[3] = v->s[2];
-        v->s[2] = v->s[1];
-        v->s[1] = v->s[0];
-    }
-
-    v->s[0] = v->buf[sample_index];
+    const int16_t* hist = &v->buf[sample_index];
 
     // Apply 4-point Gaussian interpolation
     uint8_t gauss_index = (v->counter >> 4) & 0xff;
@@ -1276,10 +1276,10 @@ Sample get_voice_sample(Spu2* spu2, int cr, int vc) {
     int32_t g3 = g_spu_gauss_table[0x000 + gauss_index];
     int32_t out;
 
-    out  = (g0 * v->s[3]) >> 15;
-    out += (g1 * v->s[2]) >> 15;
-    out += (g2 * v->s[1]) >> 15;
-    out += (g3 * v->s[0]) >> 15;
+    out  = (g0 * hist[0]) >> 15;
+    out += (g1 * hist[1]) >> 15;
+    out += (g2 * hist[2]) >> 15;
+    out += (g3 * hist[3]) >> 15;
     out = clamp16(out);
 
     if (c->non & (1u << vc)) {
@@ -1319,8 +1319,6 @@ Sample get_voice_sample(Spu2* spu2, int cr, int vc) {
     s.s16[1] = ((int32_t)s.s16[1] * v->envx) >> 15;
 
     v->counter += v->pitch;
-
-    v->prev_sample_index = sample_index;
 
     return s;
 }

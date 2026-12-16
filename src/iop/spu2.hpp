@@ -119,6 +119,9 @@ struct Volume {
     int cycles;
 };
 
+static constexpr int ADPCM_SAMPLES = 28;
+static constexpr int ADPCM_HISTORY = 3;
+
 struct Voice {
     uint16_t voll;
     uint16_t volr;
@@ -136,13 +139,11 @@ struct Voice {
     int playing;
     unsigned int counter;
     int32_t h[2];
-    int16_t buf[28];
+    int16_t buf[ADPCM_HISTORY + ADPCM_SAMPLES];
     int loop_start;
     int loop;
     int loop_end;
-    int prev_sample_index;
     int loop_addr_specified;
-    int16_t s[4];
 
     Volume vol_l;
     Volume vol_r;
