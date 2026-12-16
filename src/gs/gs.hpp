@@ -150,8 +150,8 @@ inline constexpr auto EE_CLOCK = 294912000;
 #define EE_CLOCKS_PER_SCAN_NTSC (EE_CLOCKS_PER_FRAME_NTSC / 262)
 inline constexpr auto EE_CLOCKS_PER_VFRAME = (EE_CLOCKS_PER_SCAN_NTSC * 240);
 inline constexpr auto EE_CLOCKS_PER_VBLANK = (EE_CLOCKS_PER_SCAN_NTSC * 22);
-inline constexpr auto FRAME_NTSC = 4502400;// (240 * 9370)
 inline constexpr auto VBLANK_NTSC = 412720;// (22 * 9370)
+inline constexpr auto FRAME_NTSC = (int)((EE_CLOCK * 1001LL) / 60000) - VBLANK_NTSC;
 inline constexpr auto PMODE_EN1 = 1;
 inline constexpr auto PMODE_EN2 = 2;
 inline constexpr auto VBLANK_PAL = 462413;

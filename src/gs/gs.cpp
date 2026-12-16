@@ -415,7 +415,7 @@ double get_field_rate(const Gs* gs) {
         return crt_timings[gs->crt_timing].rate;
     }
 
-    return gs->video_mode == VIDEO_MODE_PAL ? 50.0 : 60.0;
+    return gs->video_mode == VIDEO_MODE_PAL ? 50.0 : 60000.0 / 1001.0;
 }
 
 void soft_reset(Gs* gs) {
