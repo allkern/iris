@@ -55,6 +55,8 @@ static constexpr uint32_t ADMA_IDLE_FRAMES = OUTPUT_RATE / 20;
 static constexpr uint32_t ADMA_RESET_FRAMES = OUTPUT_RATE;
 static constexpr double ADMA_ERROR_FRAMES = 2048.0;
 static constexpr double ADMA_MAX_DRIFT = 0.005;
+static constexpr double ADMA_LOW_FALL = 0.5;
+static constexpr double ADMA_LOW_RISE = 0.1;
 
 static uint32_t prepare_adma_stream(spu2::Core* core, AdmaStream* s, uint32_t frames, uint32_t* read) {
     uint32_t write = core->adma_write.load(std::memory_order_acquire);
@@ -77,13 +79,14 @@ static uint32_t prepare_adma_stream(spu2::Core* core, AdmaStream* s, uint32_t fr
         s->burst = std::max(s->burst, delta);
     }
 
-    uint32_t start = std::clamp(s->burst + frames + ADMA_SAFETY_FRAMES, ADMA_START_FRAMES, ADMA_MAX_FRAMES / 2);
+    uint32_t start = std::clamp(s->burst + frames + ADMA_SAFETY_FRAMES, ADMA_START_FRAMES, cap / 2);
+    uint32_t limit = std::clamp(start + s->burst, ADMA_MAX_FRAMES, cap);
 
     // The stream is either desynced or over the sample count limit
     if (avail > core->adma_buffer_max_size) {
         *read = write;
         avail = 0;
-    } else if (avail > ADMA_MAX_FRAMES) {
+    } else if (avail > limit) {
         *read = write - start;
         avail = start;
     }
@@ -94,7 +97,9 @@ static uint32_t prepare_adma_stream(spu2::Core* core, AdmaStream* s, uint32_t fr
 
         // we're done
         if (s->window_frames >= ADMA_WINDOW_FRAMES) {
-            s->low += (s->window_min - s->low) * 0.5;
+            const bool is_lower = s->window_min < s->low;
+
+            s->low += (s->window_min - s->low) * (is_lower ? ADMA_LOW_FALL : ADMA_LOW_RISE);
             s->window_frames = 0;
         }
 

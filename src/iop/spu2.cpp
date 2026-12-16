@@ -476,6 +476,8 @@ void write_admas(Spu2* spu2, int c, uint64_t data) {
     spu2->c[c].admas = data;
 
     if (was_active && !is_active) {
+        spu2->c[c].adma_fill = 0;
+
         iop::dma::flush_spu_adma(spu2->hw.dma, c);
     }
 }

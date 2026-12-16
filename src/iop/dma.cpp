@@ -414,6 +414,19 @@ static void spu_adma_schedule_step(Dma* dma, Channel* c, void (*cb)(void*, int))
     scheduler::schedule(dma->hw.sched, event);
 }
 
+static void spu_adma_feed(Dma* dma, int ch, uint32_t madr, int size) {
+    uint16_t buf[ADMA_MADR_STEP / 2];
+
+    for (int i = 0; i < size; i += 4) {
+        uint32_t d = bus::read32(dma->hw.bus, madr + i);
+
+        buf[(i >> 1) + 0] = d & 0xffff;
+        buf[(i >> 1) + 1] = d >> 16;
+    }
+
+    spu2::adma_write(dma->hw.spu2, ch == SPU2, buf, size);
+}
+
 static void spu_adma_advance(Dma* dma, int ch, int overshoot, void (*cb)(void*, int)) {
     Channel* c = &dma->channels[ch];
 
@@ -430,6 +443,8 @@ static void spu_adma_advance(Dma* dma, int ch, int overshoot, void (*cb)(void*, 
     }
 
     int step = (c->adma_remaining < ADMA_MADR_STEP) ? c->adma_remaining : ADMA_MADR_STEP;
+
+    spu_adma_feed(dma, ch, c->madr, step);
 
     c->madr += step;
     c->adma_remaining -= step;
@@ -550,25 +565,8 @@ void handle_spu1_transfer(Dma* dma) {
 
     uint32_t size = dma->channels[SPU1].transfer_size;
     uint32_t madr_start = dma->channels[SPU1].madr;
-    uint16_t* buf = (uint16_t *)malloc(size);
 
-    // iris_debug(dma, "CORE0 ADMA transfer size={} bytes cycles={}", size, size * 192);
-
-    int index = 0;
-
-    while (dma->channels[SPU1].transfer_size) {
-        uint32_t d = bus::read32(dma->hw.bus, dma->channels[SPU1].madr);
-
-        buf[index++] = d & 0xffff;
-        buf[index++] = d >> 16;
-
-        dma->channels[SPU1].madr += 4;
-        dma->channels[SPU1].transfer_size -= 4;
-    }
-
-    spu2::adma_write(dma->hw.spu2, 0, buf, size);
-
-    free(buf);
+    dma->channels[SPU1].transfer_size = 0;
 
     int double_rate = spu2::adma_is_bitstream(dma->hw.spu2) || spu2::adma_is_hifi(dma->hw.spu2);
     int cpb = double_rate ? (96 * 8) : (192 * 8);
@@ -643,25 +641,8 @@ void handle_spu2_transfer(Dma* dma) {
 
     uint32_t size = dma->channels[SPU2].transfer_size;
     uint32_t madr_start = dma->channels[SPU2].madr;
-    uint16_t* buf = (uint16_t *)malloc(size);
 
-    // iris_debug(dma, "CORE1 ADMA transfer size={} bytes cycles={}", size, size * 192);
-
-    int index = 0;
-
-    for (int i = 0; i < size; i += 4) {
-        uint32_t d = bus::read32(dma->hw.bus, dma->channels[SPU2].madr);
-
-        buf[index++] = d & 0xffff;
-        buf[index++] = d >> 16;
-
-        dma->channels[SPU2].madr += 4;
-        dma->channels[SPU2].transfer_size -= 4;
-    }
-
-    spu2::adma_write(dma->hw.spu2, 1, buf, size);
-
-    free(buf);
+    dma->channels[SPU2].transfer_size = 0;
 
     int cpb = spu2::adma_is_hifi(dma->hw.spu2) ? (96 * 8) : (192 * 8);
 
