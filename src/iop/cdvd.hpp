@@ -134,6 +134,7 @@ struct Cdvd {
     uint8_t n_cmd;
     uint8_t n_stat;
     uint8_t error;
+    bool abort_requested;
     uint8_t i_stat;
     uint8_t status;
     uint8_t sticky_status;

@@ -1114,8 +1114,30 @@ void fetch_sector(Cdvd* cdvd) {
     }
 }
 
+static inline void abort_read(Cdvd* cdvd) {
+    cdvd->abort_requested = false;
+    cdvd->error = 0x01;
+    cdvd->read_count = 0;
+    cdvd->buf_size = 0;
+    cdvd->n_cmd = 0;
+
+    set_ready(cdvd);
+
+    cdvd->n_stat |= N_STATUS_ERROR;
+
+    set_status(cdvd, STATUS_PAUSED);
+
+    send_irq(cdvd);
+}
+
 void do_read(void* udata, int overshoot) {
     Cdvd* cdvd = (Cdvd*)udata;
+
+    if (cdvd->abort_requested) {
+        abort_read(cdvd);
+
+        return;
+    }
 
     // Ugly hack!!
     // Some games will send
@@ -1486,6 +1508,7 @@ static inline void n_chg_spdl_ctrl(Cdvd* cdvd) {
 
 static inline void handle_n_command(Cdvd* cdvd, uint8_t cmd) {
     cdvd->n_cmd = cmd;
+    cdvd->abort_requested = false;
 
     // iris_debug(cdvd, "N command {} ({:02x})", get_n_command_name(cmd), cmd);
 
@@ -1677,7 +1700,13 @@ uint64_t read8(Cdvd* cdvd, uint32_t addr) {
         case 0x1F402004: iris_debug(cdvd, "read n_cmd {:x}", cdvd->n_cmd); return cdvd->n_cmd;
         case 0x1F402005: iris_debug(cdvd, "read n_stat {:x}", cdvd->n_stat); return cdvd->n_stat;
         // case 0x1F402005: (W)
-        case 0x1F402006: iris_debug(cdvd, "read error {:x}", 0); return 0; //cdvd->error;
+        case 0x1F402006: {
+            uint8_t error = cdvd->error;
+
+            cdvd->error = 0;
+
+            return error;
+        }
         // case 0x1F402007: (W)
         case 0x1F402008: iris_debug(cdvd, "read i_stat {:x}", cdvd->i_stat); return cdvd->i_stat;
         case 0x1F40200A: iris_debug(cdvd, "read status {:x}", cdvd->status); return cdvd->status;
@@ -1721,6 +1750,15 @@ uint64_t read8(Cdvd* cdvd, uint32_t addr) {
     return 0;
 }
 
+static inline void write_break(Cdvd* cdvd) {
+    const bool busy = cdvd->n_stat & N_STATUS_BUSY;
+
+    if (!busy || cdvd->abort_requested)
+        return;
+
+    cdvd->abort_requested = true;
+}
+
 void write8(Cdvd* cdvd, uint32_t addr, uint64_t data) {
     // iris_debug(cdvd, "write {:08x} {:02x}", addr, data);
 
@@ -1728,7 +1766,7 @@ void write8(Cdvd* cdvd, uint32_t addr, uint64_t data) {
         case 0x1F402004: handle_n_command(cdvd, data); return;
         case 0x1F402005: handle_n_param(cdvd, data); return;
         case 0x1F402006: /* Read-only */ return;
-        case 0x1F402007: iris_debug(cdvd, "break"); /* To-do: BREAK */ return;
+        case 0x1F402007: write_break(cdvd); return;
         case 0x1F402008: cdvd->i_stat &= ~data; return;
         case 0x1F40200A: return;
         case 0x1F40200B: return;
@@ -1745,6 +1783,8 @@ void write8(Cdvd* cdvd, uint32_t addr, uint64_t data) {
 
 void reset(Cdvd* cdvd) {
     cdvd->n_stat = 0x4c;
+    cdvd->error = 0;
+    cdvd->abort_requested = false;
     cdvd->read_lba = 0x150;
     cdvd->read_count = 0;
     cdvd->read_size = 0;
