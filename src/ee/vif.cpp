@@ -451,6 +451,8 @@ static inline void count_vif_word(Vif* vif) {
 static inline void vif_handle_fifo_write(Vif* vif, uint32_t data) {
     count_vif_word(vif);
 
+    vif->stream_words++;
+
     if (vif->state == VIF_IDLE) {
         vif->cmd = (data >> 24) & 0xff;
         vif->code = data;
@@ -707,6 +709,8 @@ static inline void vif_handle_fifo_write(Vif* vif, uint32_t data) {
 
                 // iris_debug(vif, "vif{}: UNPACK {:02x} fmt={:02x} flg={} num={:02x} read={} addr={:08x} tops={:08x} usn={} wr={} cl={} wl={} mode={}", vif->id, data >> 24, vif->unpack_fmt, flg, num, read_num, addr, vif->tops, vif->unpack_usn, vif->pending_words, cl, wl, vif->mode);
 
+                vif->unpack_odd_start = vif->stream_words & 1;
+
                 if (vif->pending_words == 0) {
                     vif_finish_empty_unpack(vif);
                 } else {
@@ -869,6 +873,8 @@ static inline void vif_handle_fifo_write(Vif* vif, uint32_t data) {
 
                             q.u32[0] = vif->unpack_buf[0];
                             q.u32[1] = vif->unpack_buf[1];
+                            q.u32[2] = vif->unpack_buf[0];
+                            q.u32[3] = vif->unpack_odd_start ? 0 : vif->unpack_buf[1];
 
                             vif_write_vu_mem(vif, q);
 
@@ -893,6 +899,9 @@ static inline void vif_handle_fifo_write(Vif* vif, uint32_t data) {
                             q.u32[1] = (int32_t)((int16_t)q.u32[1]);
                         }
 
+                        q.u32[2] = q.u32[0];
+                        q.u32[3] = q.u32[1];
+
                         vif_write_vu_mem(vif, q);
 
                         vif->unpack_num--;
@@ -914,6 +923,9 @@ static inline void vif_handle_fifo_write(Vif* vif, uint32_t data) {
                                 q.u32[0] = (int32_t)((int8_t)q.u32[0]);
                                 q.u32[1] = (int32_t)((int8_t)q.u32[1]);
                             }
+
+                            q.u32[2] = q.u32[0];
+                            q.u32[3] = q.u32[1];
 
                             vif_write_vu_mem(vif, q);
 
@@ -1190,6 +1202,7 @@ void write_fbrst(Vif* vif, uint32_t data) {
         vif->pending_words = 0;
         vif->unpack_shift = 0;
         vif->shift = 0;
+        vif->stream_words = 0;
         vif->dreq = 1;
         vif->stat &= ~STAT_STALLS;
     }
@@ -1415,6 +1428,8 @@ void write_direct_qwords(Vif* vif, const uint8_t* data, uint32_t qwords) {
 
     gif::fifo_write_qwords(vif->hw.gif, data, qwords, gif::PATH2);
 
+    vif->stream_words += qwords * 4;
+
     consume_direct_qwords(vif, qwords, last);
 }
 
@@ -1468,7 +1483,7 @@ static inline uint32_t vif_extend8(uint32_t value, bool sign_extend) {
     return (uint32_t)(int32_t)(int8_t)value;
 }
 
-static inline uint128_t vif_decode_vertex(uint32_t fmt, const uint8_t* source, bool sign_extend) {
+static inline uint128_t vif_decode_vertex(uint32_t fmt, const uint8_t* source, bool sign_extend, bool odd_start) {
     uint128_t q = { 0 };
 
     switch (fmt) {
@@ -1485,6 +1500,9 @@ static inline uint128_t vif_decode_vertex(uint32_t fmt, const uint8_t* source, b
 
         case UNPACK_V2_32: {
             memcpy(&q.u32[0], source, 8);
+
+            q.u32[2] = q.u32[0];
+            q.u32[3] = odd_start ? 0 : q.u32[1];
         } break;
 
         case UNPACK_V3_32: {
@@ -1502,6 +1520,8 @@ static inline uint128_t vif_decode_vertex(uint32_t fmt, const uint8_t* source, b
 
             q.u32[0] = vif_extend16(word & 0xffff, sign_extend);
             q.u32[1] = vif_extend16(word >> 16, sign_extend);
+            q.u32[2] = q.u32[0];
+            q.u32[3] = q.u32[1];
         } break;
 
         case UNPACK_V4_16: {
@@ -1558,6 +1578,7 @@ static uint128_t vif_unpack_simple_run(Vif* vif, const uint8_t* data, uint32_t v
     uint32_t mask = vu::get_vu_mem_size(vif->hw.vu);
     uint32_t addr = vif->addr;
     bool sign_extend = !vif->unpack_usn;
+    bool odd_start = vif->unpack_odd_start;
 
     uint128_t last = { 0 };
     uint32_t vertex = 0;
@@ -1583,10 +1604,12 @@ static uint128_t vif_unpack_simple_run(Vif* vif, const uint8_t* data, uint32_t v
                 __m128i a = _mm_loadu_si128(source);
                 __m128i b = _mm_loadu_si128(source + 1);
 
-                _mm_storeu_si128(dest, _mm_move_epi64(a));
-                _mm_storeu_si128(dest + 1, _mm_srli_si128(a, 8));
-                _mm_storeu_si128(dest + 2, _mm_move_epi64(b));
-                _mm_storeu_si128(dest + 3, _mm_srli_si128(b, 8));
+                const __m128i w = odd_start ? xyz : _mm_set1_epi32(-1);
+
+                _mm_storeu_si128(dest, _mm_and_si128(_mm_shuffle_epi32(a, 0x44), w));
+                _mm_storeu_si128(dest + 1, _mm_and_si128(_mm_shuffle_epi32(a, 0xee), w));
+                _mm_storeu_si128(dest + 2, _mm_and_si128(_mm_shuffle_epi32(b, 0x44), w));
+                _mm_storeu_si128(dest + 3, _mm_and_si128(_mm_shuffle_epi32(b, 0xee), w));
             } else {
                 _mm_storeu_si128(dest, _mm_loadu_si128(source));
                 _mm_storeu_si128(dest + 1, _mm_loadu_si128(source + 1));
@@ -1601,7 +1624,7 @@ static uint128_t vif_unpack_simple_run(Vif* vif, const uint8_t* data, uint32_t v
 #endif
 
     for (; vertex < vertices; vertex++) {
-        last = vif_decode_vertex(FMT, data + (size_t)vertex * per_vertex * 4, sign_extend);
+        last = vif_decode_vertex(FMT, data + (size_t)vertex * per_vertex * 4, sign_extend, odd_start);
 
         vu_mem[addr & mask] = last;
 
@@ -1701,6 +1724,7 @@ static uint128_t vif_unpack_masked(Vif* vif, const uint8_t* data, uint32_t verti
     uint128_t* memory = vu::get_vu_mem_ptr(vif->hw.vu, 0);
     uint32_t memory_mask = vu::get_vu_mem_size(vif->hw.vu);
     bool sign_extend = !vif->unpack_usn;
+    bool odd_start = vif->unpack_odd_start;
     int wl = (int)vif->unpack_wl;
     uint32_t skip = vif->unpack_skip;
     uint32_t addr = vif->addr;
@@ -1711,7 +1735,7 @@ static uint128_t vif_unpack_masked(Vif* vif, const uint8_t* data, uint32_t verti
     uint128_t last = { 0 };
 
     for (uint32_t vertex = 0; vertex < vertices; vertex++) {
-        last = vif_decode_vertex(FMT, data + (size_t)vertex * per_vertex * 4, sign_extend);
+        last = vif_decode_vertex(FMT, data + (size_t)vertex * per_vertex * 4, sign_extend, odd_start);
 
         int key = cycle > 3 ? 3 : cycle;
 
@@ -1809,7 +1833,7 @@ static uint32_t vif_unpack_general(Vif* vif, const uint8_t* data, uint32_t words
         for (uint32_t vertex = 0; vertex < vertices; vertex++) {
             const uint8_t* source = data + (size_t)vertex * per_vertex * 4;
 
-            last = vif_decode_vertex(fmt, source, sign_extend);
+            last = vif_decode_vertex(fmt, source, sign_extend, vif->unpack_odd_start);
 
             vif_write_data_vertex(vif, writer, last);
         }
@@ -1860,6 +1884,8 @@ static inline uint128_t vif_decode_subword(uint32_t fmt, uint32_t word, uint32_t
 
             q.u32[0] = vif_extend8(pair & 0xff, sign_extend);
             q.u32[1] = vif_extend8(pair >> 8, sign_extend);
+            q.u32[2] = q.u32[0];
+            q.u32[3] = q.u32[1];
         } break;
 
         case UNPACK_V4_5: {
@@ -1919,6 +1945,8 @@ static void vif_unpack_span(Vif* vif, const uint8_t* data, uint32_t count) {
 
             vif_unpack_subword(vif, data + (size_t)index * 4, words);
 
+            vif->stream_words += words;
+
             profile::count(profile::VIF1_UNPACK_WORDS, words);
 
             index += words;
@@ -1939,6 +1967,8 @@ static void vif_unpack_span(Vif* vif, const uint8_t* data, uint32_t count) {
             }
 
             if (consumed) {
+                vif->stream_words += consumed;
+
                 profile::count(profile::VIF1_UNPACK_WORDS, consumed);
 
                 index += consumed;
@@ -2060,6 +2090,7 @@ void upload_micro_qwords(Vif* vif, const uint8_t* data, uint32_t qwords) {
 
     vif->addr += micro_words;
     vif->pending_words -= (int)(qwords * 4);
+    vif->stream_words += qwords * 4;
 
     if (!vif->pending_words) {
         vu::end_micro_upload(vif->hw.vu);

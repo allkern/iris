@@ -152,6 +152,8 @@ struct Vif {
     uint32_t unpack_data;
     int unpack_mask;
     int unpack_cycle;
+    int unpack_odd_start;
+    uint32_t stream_words;
 
     int id;
     int role;
