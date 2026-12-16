@@ -37,7 +37,7 @@ class DCT_Coeff_Table1 : public DCT_Coeff
         static RunLevelPair runlevel_table[];
         static unsigned int index_table[];
 
-        constexpr static int SIZE = 112;
+        constexpr static int SIZE = 122;
     public:
         DCT_Coeff_Table1();
 
