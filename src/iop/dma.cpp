@@ -473,6 +473,8 @@ void flush_spu_adma(Dma* dma, int core) {
     Channel* c = &dma->channels[core ? SPU2 : SPU1];
 
     c->adma_end = 0;
+    c->adma_remaining = 0;
+    c->adma_deadline = -1;
 }
 
 static void spu_adma_start_tracking(Dma* dma, int ch, uint32_t madr_start, uint32_t size, int cpb, void (*cb)(void*, int)) {
