@@ -170,6 +170,8 @@ struct Cdvd {
     uint32_t read_count;
     uint32_t read_size;
     uint8_t read_speed;
+    int64_t read_step_cycles = 1000;
+    int64_t cdda_end = 0;
 
     uint8_t nvram[1024];
     char nvram_path[1024];

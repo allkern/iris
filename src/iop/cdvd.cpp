@@ -25,6 +25,7 @@
     SOFTWARE.
 */
 
+#include <algorithm>
 #include <new>
 #include <cctype>
 #include <ctime>
@@ -159,43 +160,43 @@ static inline void init_s_fifo(Cdvd* cdvd, int size) {
 static inline void s_read_subq(Cdvd* cdvd) {
     init_s_fifo(cdvd, 11);
 
+    int abs_lba = cdvd->read_lba + 150;
     int track = iop::disc::get_track_number(cdvd->disc, cdvd->read_lba);
 
-    iop::disc::TrackInfo info;
+    iop::disc::TrackInfo info = {};
+
+    info.type = iop::disc::CDVD_TRACK_MODE1;
+    info.lba = 150;
+
     iop::disc::get_track_info(cdvd->disc, track, &info);
 
-    int track_lba = (cdvd->read_lba + 150) - info.lba;
+    int track_lba = abs_lba - (int)info.lba;
 
-    int track_mm = track_lba / (60 * 75);
+    const bool pregap = track_lba < 0;
+
+    if (pregap)
+        track_lba = -track_lba;
+
+    int track_mm = (track_lba / (60 * 75)) % 100;
     int track_ss = (track_lba % (60 * 75)) / 75;
     int track_ff = (track_lba % (60 * 75)) % 75;
-    int abs_mm = (cdvd->read_lba + 150) / (60 * 75);
-    int abs_ss = ((cdvd->read_lba + 150) % (60 * 75)) / 75;
-    int abs_ff = ((cdvd->read_lba + 150) % (60 * 75)) % 75;
+    int abs_mm = (abs_lba / (60 * 75)) % 100;
+    int abs_ss = (abs_lba % (60 * 75)) / 75;
+    int abs_ff = (abs_lba % (60 * 75)) % 75;
 
-    iris_debug(cdvd, "S subq read: track={} trk {}:{}:{} abs {}:{}:{}", track,
-        track_mm, track_ss, track_ff,
-        abs_mm, abs_ss, abs_ff);
-
-    // Note: From PCSX2
-    //       the formatted subq command returns: 
-    //       control/adr, track, index, trk min, trk sec, trk frm, 0x00, abs min, abs sec, abs frm
     memset(&cdvd->s_fifo[0], 0, 11);
 
-    cdvd->s_fifo[0] = 0x41; // control/adr
-    cdvd->s_fifo[1] = track; // track
-    cdvd->s_fifo[2] = 0x01; // index
-    cdvd->s_fifo[3] = itob_table[track_mm]; // trk min
-    cdvd->s_fifo[4] = itob_table[track_ss]; // trk sec
-    cdvd->s_fifo[5] = itob_table[track_ff]; // trk frm
-    cdvd->s_fifo[6] = 0x00;
-    cdvd->s_fifo[7] = itob_table[abs_mm]; // abs min
-    cdvd->s_fifo[8] = itob_table[abs_ss]; // abs sec
-    cdvd->s_fifo[9] = itob_table[abs_ff]; // abs frm
-
-    // To-do: This doesn't work for whatever reason, even though
-    //        we're returning correct data, the CD player just
-    //        won't actually display the current time.
+    cdvd->s_fifo[0] = 0x00;
+    cdvd->s_fifo[1] = info.type;
+    cdvd->s_fifo[2] = itob_table[track];
+    cdvd->s_fifo[3] = pregap ? 0x00 : 0x01;
+    cdvd->s_fifo[4] = itob_table[track_mm];
+    cdvd->s_fifo[5] = itob_table[track_ss];
+    cdvd->s_fifo[6] = itob_table[track_ff];
+    cdvd->s_fifo[7] = 0x00;
+    cdvd->s_fifo[8] = itob_table[abs_mm];
+    cdvd->s_fifo[9] = itob_table[abs_ss];
+    cdvd->s_fifo[10] = itob_table[abs_ff];
 }
 static inline void s_mechacon_cmd(Cdvd* cdvd) {
     switch (cdvd->s_params[0]) {
@@ -1130,6 +1131,21 @@ static inline void abort_read(Cdvd* cdvd) {
     send_irq(cdvd);
 }
 
+static inline void end_cdda_read_leadout(Cdvd* cdvd) {
+    cdvd->error = 0x32;
+    cdvd->read_count = 0;
+    cdvd->buf_size = 0;
+    cdvd->n_cmd = 0;
+
+    set_ready(cdvd);
+
+    cdvd->n_stat |= N_STATUS_ERROR;
+
+    set_status(cdvd, STATUS_PAUSED);
+
+    send_irq(cdvd);
+}
+
 void do_read(void* udata, int overshoot) {
     Cdvd* cdvd = (Cdvd*)udata;
 
@@ -1158,6 +1174,17 @@ void do_read(void* udata, int overshoot) {
         return;
     }
 
+    int sector_size = iop::disc::get_sector_size(cdvd->disc);
+
+    const bool cdda_read = (cdvd->n_cmd == 0x07) && (sector_size > 0);
+    const bool leadout = cdda_read && (cdvd->read_lba >= (iop::disc::get_size(cdvd->disc) / sector_size));
+
+    if (leadout) {
+        end_cdda_read_leadout(cdvd);
+
+        return;
+    }
+
     // Fetch a sector
     fetch_sector(cdvd);
 
@@ -1175,7 +1202,7 @@ void do_read(void* udata, int overshoot) {
         event.name = "CDVD Read";
         event.udata = cdvd;
         event.callback = do_read;
-        event.cycles = 1000;
+        event.cycles = cdvd->read_step_cycles;
 
         scheduler::schedule(cdvd->hw.sched, event);
 
@@ -1253,6 +1280,7 @@ static inline void n_read_cd(Cdvd* cdvd) {
     cdvd->read_count = *(uint32_t*)(cdvd->n_params + 4);
     cdvd->read_speed = cdvd->n_params[9];
     cdvd->read_size = CD_SS_2048;
+    cdvd->read_step_cycles = 1000;
 
     switch (cdvd->n_params[10]) {
         case 1: cdvd->read_size = CD_SS_2328; break;
@@ -1278,22 +1306,41 @@ static inline void n_read_cd(Cdvd* cdvd) {
     //     cdvd->disc->read_sector
     //);
 }
+static inline int get_cdda_speed(uint8_t spindle) {
+    switch (spindle & 7) {
+        case 1: return 1;
+        case 2: return 2;
+        case 3: return 4;
+        case 4: return 12;
+    }
+
+    return 24;
+}
+
 static inline void n_read_cdda(Cdvd* cdvd) {
-    int prev_lba = cdvd->read_lba;
+    uint32_t prev_lba = cdvd->read_lba;
 
     cdvd->read_lba = *(uint32_t*)(cdvd->n_params);
     cdvd->read_count = *(uint32_t*)(cdvd->n_params + 4);
     cdvd->read_speed = cdvd->n_params[9];
     cdvd->read_size = CD_SS_2352;
 
-    // iris_debug(cdvd, "ReadCdda lba={} count={} decode={}", cdvd->read_lba, cdvd->read_count, cdvd->mecha_decode);
+    int64_t now = cdvd->hw.sched->now;
+    int64_t sector_cycles = (36864000LL * 8 * CD_SS_2352) / (44100LL * 2 * 2 * get_cdda_speed(cdvd->read_speed));
+
+    const bool stream = (cdvd->read_lba == prev_lba) && (now < cdvd->cdda_end + sector_cycles);
+
+    int64_t start = stream ? cdvd->cdda_end : now;
+
+    cdvd->cdda_end = start + sector_cycles * std::max<uint32_t>(cdvd->read_count, 1);
+    cdvd->read_step_cycles = sector_cycles;
 
     scheduler::Event event;
 
     event.name = "CDVD ReadCdda";
     event.udata = cdvd;
     event.callback = do_read;
-    event.cycles = ((2352.f / 2.f) / 44100.f) * (36864000.f * 8);
+    event.cycles = std::max<int64_t>(1, start + sector_cycles - now);
 
     set_status(cdvd, STATUS_READING);
 
@@ -1318,6 +1365,7 @@ static inline void n_read_dvd(Cdvd* cdvd) {
     cdvd->read_count = *(uint32_t*)(cdvd->n_params + 4);
     cdvd->read_speed = cdvd->n_params[9];
     cdvd->read_size = DVD_SS;
+    cdvd->read_step_cycles = 1000;
 
     scheduler::Event event;
 
@@ -1337,7 +1385,7 @@ static inline void n_get_toc(Cdvd* cdvd) {
 
     if (cdvd->disc_type == iop::disc::CDVD_DISC_CDDA) {
         int track_count = iop::disc::get_track_count(cdvd->disc);
-        int disc_size = iop::disc::get_size(cdvd->disc) / 2352;
+        int disc_size = (iop::disc::get_size(cdvd->disc) / 2352) + 150;
 
         int size_mm = disc_size / (60 * 75);
         int size_ss = (disc_size % (60 * 75)) / 75;
@@ -1711,6 +1759,9 @@ uint64_t read8(Cdvd* cdvd, uint32_t addr) {
         case 0x1F402008: iris_debug(cdvd, "read i_stat {:x}", cdvd->i_stat); return cdvd->i_stat;
         case 0x1F40200A: iris_debug(cdvd, "read status {:x}", cdvd->status); return cdvd->status;
         case 0x1F40200B: iris_debug(cdvd, "read sticky_status {:x}", cdvd->sticky_status); return cdvd->sticky_status;
+        case 0x1F40200C: return itob_table[((cdvd->read_lba + 150) / (60 * 75)) % 100];
+        case 0x1F40200D: return itob_table[((cdvd->read_lba + 150) / 75) % 60];
+        case 0x1F40200E: return itob_table[(cdvd->read_lba + 150) % 75];
         case 0x1F40200F: iris_debug(cdvd, "read disc_type {:x}", cdvd->disc_type); return cdvd->disc_type;
         case 0x1F402013: iris_debug(cdvd, "read speed {:x}", read_speed(cdvd)); return read_speed(cdvd);
         case 0x1F402015: return cdvd->psx ? (0x01 | (cdvd->atapi_owner ? 0x80 : 0x00)) : 0x00;
@@ -1789,6 +1840,8 @@ void reset(Cdvd* cdvd) {
     cdvd->read_count = 0;
     cdvd->read_size = 0;
     cdvd->read_speed = 0;
+    cdvd->read_step_cycles = 1000;
+    cdvd->cdda_end = 0;
 
     cdvd->config_rw = 0;
     cdvd->config_offset = 0;

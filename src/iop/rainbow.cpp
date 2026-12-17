@@ -292,7 +292,7 @@ static int read_tracks(Rainbow* rainbow, Track* out, int max) {
         out[i].lba = 0;
 
         if (iop::disc::get_track_info(disc, i + 1, &info)) {
-            out[i].audio = info.type == iop::disc::cue::TS_AUDIO;
+            out[i].audio = info.type == iop::disc::CDVD_TRACK_AUDIO;
             out[i].lba = info.lba >= 150 ? info.lba - 150 : 0;
         }
     }
