@@ -395,24 +395,19 @@ int init_tracks(File* file, uint64_t* lba) {
     }
 
     // Multiple tracks per file
+    uint64_t file_end = file->start + (file->size / get_mode_sector_size(file->tracks.front()->mode));
+
     for (size_t i = 0; i < file->tracks.size(); i++) {
         Track* data = file->tracks[i];
 
-        // If this is the last track
-        if (i + 1 == file->tracks.size()) {
-            data->pregap = 0;
-            data->start = data->index[1] + 150;
-            data->end = file->size / 0x930;
+        const bool last = i + 1 == file->tracks.size();
 
-            return 0;
-        }
-
-        Track* next = file->tracks[i + 1];
-
-        data->start = data->index[1] + 150;
-        data->end = (next->index[1] + 150) - 1;
         data->pregap = 0;
+        data->start = file->start + data->index[1];
+        data->end = last ? file_end : (file->start + file->tracks[i + 1]->index[1]);
     }
+
+    *lba = file_end;
 
     return 0;
 }
@@ -526,17 +521,19 @@ int read(Cue* cue, uint64_t lba, void* buf, int* sector_size) {
 
     Track* track = get_sector_track(cue, lba);
 
-    *sector_size = get_mode_sector_size(track->mode);
-
     // If the LBA isn't too far but the track wasn't found
     // then we are being requested a pregap sector. Clear buffer
     // and initialize sync data (not actually needed)
     if (!track) {
+        *sector_size = 2352;
+
         memset((uint8_t*)buf, 0, *sector_size);
         memset((uint8_t*)buf + 1, 255, 10);
 
         return TS_PREGAP;
     }
+
+    *sector_size = get_mode_sector_size(track->mode);
 
     File* file = track->file;
 
@@ -665,7 +662,17 @@ int get_track_info(void* udata, int track, TrackInfo* info) {
     Track* data = cue->tracks[track - 1];
 
     info->number = data->number;
-    info->type = (data->mode != CUE_AUDIO) ? TS_DATA : TS_AUDIO;
+
+    const bool mode2 = (data->mode == CUE_MODE2_2336) || (data->mode == CUE_MODE2_2352);
+
+    info->type = CDVD_TRACK_MODE1;
+
+    if (data->mode == CUE_AUDIO) {
+        info->type = CDVD_TRACK_AUDIO;
+    } else if (mode2) {
+        info->type = CDVD_TRACK_MODE2;
+    }
+
     info->lba = data->start;
 
     return 1;
