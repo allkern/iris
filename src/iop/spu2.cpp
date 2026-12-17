@@ -1584,8 +1584,10 @@ static Sample render_sample(Spu2* spu2, int adma_enable) {
 
     spu2->reverb_cycles++;
 
-    s.s16[0] = clamp16(core_l[1]);
-    s.s16[1] = clamp16(core_r[1]);
+    const bool hifi = adma_is_hifi(spu2);
+
+    s.s16[0] = hifi ? 0 : clamp16(core_l[1]);
+    s.s16[1] = hifi ? 0 : clamp16(core_r[1]);
 
     return s;
 }
@@ -1644,9 +1646,14 @@ static inline float volume_gain(uint16_t volume) {
 }
 
 void adma_gain(Spu2* spu2, int c, float* l, float* r) {
-    const bool is_bypass = (c == 0) && adma_is_bitstream(spu2);
+    if (adma_is_hifi(spu2)) {
+        *l = c == 1 ? 1.0f : 0.0f;
+        *r = c == 1 ? 1.0f : 0.0f;
 
-    if (is_bypass) {
+        return;
+    }
+
+    if ((c == 0) && adma_is_bitstream(spu2)) {
         *l = 1.0f;
         *r = 1.0f;
 
