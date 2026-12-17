@@ -477,6 +477,8 @@ void cycle(Ps2* ps2) {
 
     ipu::run(ps2->ipu);
 
+    const int64_t ee_start = ps2->ee_cycles;
+
     while (ps2->ee_cycles < max_block_cycles) {
         ps2->ee_cycles += ee::run_block(ps2->ee, (int)(max_block_cycles - ps2->ee_cycles));
 
@@ -484,12 +486,14 @@ void cycle(Ps2* ps2) {
             break;
     }
 
-    scheduler::tick(ps2->sched, ps2->timescale * ps2->ee_cycles);
+    const int64_t ee_ran = ps2->ee_cycles - ee_start;
+
+    scheduler::tick(ps2->sched, ps2->timescale * ee_ran);
 
     ipu::run(ps2->ipu);
 
     // The timer runs at BUSCLK speed, that is 1 BUSCLK cycle every 2 EE instructions
-    ee::timers::tick_cycles(ps2->ee_timers, ps2->ee_cycles);
+    ee::timers::tick_cycles(ps2->ee_timers, ee_ran);
 
     ps2->iop_cycles += ps2->ee_cycles / 8;
 
