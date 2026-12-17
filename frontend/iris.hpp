@@ -184,6 +184,7 @@ struct Instance {
         ImFont* font_icons = nullptr;
         ImFont* font_icons_big = nullptr;
         ImFont* font_black = nullptr;
+        ImFont* font_bold = nullptr;
         bool show_status_bar = true;
         bool show_imgui_demo = false;
         bool show_overlay = false;

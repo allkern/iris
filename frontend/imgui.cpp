@@ -284,6 +284,7 @@ bool setup_fonts(Instance* iris, ImGuiIO& io) {
     iris->ui.font_icons      = io.Fonts->AddFontFromMemoryTTF((void*)g_symbols_data, g_symbols_size, 20.0F, &font_config, g_icon_range);
     iris->ui.font_icons_big  = io.Fonts->AddFontFromMemoryTTF((void*)g_symbols_data, g_symbols_size, 50.0F, &config_no_own, g_icon_range);
     iris->ui.font_black      = io.Fonts->AddFontFromMemoryTTF((void*)g_inter_black_data, g_inter_black_size, 30.0F, &config_ui);
+    iris->ui.font_bold       = io.Fonts->AddFontFromMemoryTTF((void*)g_inter_black_data, g_inter_black_size, 16.0F, &config_ui);
 
     if (!iris->ui.font_small_code ||
         !iris->ui.font_code ||

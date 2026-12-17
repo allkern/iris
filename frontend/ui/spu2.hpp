@@ -38,6 +38,7 @@ struct Spu2Debugger : Applet {
         needs_ps2 = true;
     }
 
+    bool begin() override;
     void on_render() override;
 };
 

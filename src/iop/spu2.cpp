@@ -184,6 +184,9 @@ void reset(Spu2* spu2) {
     auto hw = spu2->hw;
     int sample_rate = spu2->sample_rate;
 
+    uint32_t voice_mute0 = spu2->voice_mute[0].load(std::memory_order_relaxed);
+    uint32_t voice_mute1 = spu2->voice_mute[1].load(std::memory_order_relaxed);
+
     logger::Logger* logger = spu2->logger;
     size_t logger_id = spu2->logger_id;
 
@@ -194,6 +197,9 @@ void reset(Spu2* spu2) {
 
     spu2->hw = hw;
     spu2->sample_rate = sample_rate;
+
+    spu2->voice_mute[0].store(voice_mute0, std::memory_order_relaxed);
+    spu2->voice_mute[1].store(voice_mute1, std::memory_order_relaxed);
 
     // CORE0/1 DMA status (ready)
     spu2->c[0].stat = 0x80;
@@ -1483,8 +1489,15 @@ static Sample render_sample(Spu2* spu2, int adma_enable) {
         int32_t direct_l = 0, direct_r = 0;
         int32_t effect_l = 0, effect_r = 0;
 
+        uint32_t voice_mute = spu2->voice_mute[c].load(std::memory_order_relaxed);
+
         for (int i = 0; i < 24; i++) {
             Sample v = get_voice_sample(spu2, c, i);
+
+            const bool is_muted = (voice_mute >> i) & 1;
+
+            if (is_muted)
+                continue;
 
             if ((cc->vmixl >> i) & 1) direct_l += v.s16[0];
             if ((cc->vmixr >> i) & 1) direct_r += v.s16[1];

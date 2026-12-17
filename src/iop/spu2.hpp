@@ -286,6 +286,7 @@ struct Spu2 {
     uint32_t reverb_cycles;
 
     std::atomic <uint32_t> deferred_irq = 0;
+    std::atomic <uint32_t> voice_mute[2] = { 0, 0 };
 
     Sample out_buffer[OUT_BUFFER_SIZE];
     std::atomic <uint32_t> out_write = 0;
