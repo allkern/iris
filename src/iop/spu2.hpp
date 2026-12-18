@@ -54,7 +54,7 @@ inline constexpr auto IOP_CLOCK_DIVIDER = 8;
 inline constexpr auto CYCLES_PER_SAMPLE = 768;
 inline constexpr auto CONSOLE_SAMPLE_RATE = 48000;
 
-inline constexpr auto OUT_BUFFER_SIZE = 4096;
+inline constexpr auto OUT_BUFFER_SIZE = 16384;
 inline constexpr auto ADMA_RING_FRAMES = 32768;
 
 /* Memory ranges:
@@ -305,7 +305,6 @@ void write16(Spu2* spu2, uint32_t addr, uint64_t data);
 void destroy(Spu2* spu2);
 Sample get_sample(Spu2* spu, int adma_enable);
 void tick(Spu2* spu2, int cycles);
-int pop_sample(Spu2* spu2, Sample* out);
 void service(Spu2* spu2);
 Sample get_voice_sample(Spu2* spu2, int c, int v);
 Sample get_adma_sample(Spu2* spu2, int c);

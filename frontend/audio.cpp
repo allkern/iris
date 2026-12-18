@@ -47,22 +47,18 @@ static inline int16_t clamp_s16(float v) {
     return (int16_t)v;
 }
 
-static constexpr uint32_t ADMA_SAFETY_FRAMES = 1024;
-static constexpr uint32_t ADMA_START_FRAMES = 2048;
-static constexpr uint32_t ADMA_MAX_FRAMES = 8192;
-static constexpr uint32_t ADMA_WINDOW_FRAMES = OUTPUT_RATE / 4;
-static constexpr uint32_t ADMA_IDLE_FRAMES = OUTPUT_RATE / 20;
-static constexpr uint32_t ADMA_RESET_FRAMES = OUTPUT_RATE;
-static constexpr double ADMA_ERROR_FRAMES = 2048.0;
-static constexpr double ADMA_MAX_DRIFT = 0.005;
-static constexpr double ADMA_LOW_FALL = 0.5;
-static constexpr double ADMA_LOW_RISE = 0.1;
+static constexpr uint32_t STREAM_SAFETY_FRAMES = 1024;
+static constexpr uint32_t STREAM_START_FRAMES = 2048;
+static constexpr uint32_t STREAM_MAX_FRAMES = 8192;
+static constexpr uint32_t STREAM_WINDOW_FRAMES = OUTPUT_RATE / 4;
+static constexpr uint32_t STREAM_IDLE_FRAMES = OUTPUT_RATE / 20;
+static constexpr uint32_t STREAM_RESET_FRAMES = OUTPUT_RATE;
+static constexpr double STREAM_ERROR_FRAMES = 2048.0;
+static constexpr double STREAM_MAX_DRIFT = 0.005;
+static constexpr double STREAM_LOW_FALL = 0.5;
+static constexpr double STREAM_LOW_RISE = 0.1;
 
-static uint32_t prepare_adma_stream(spu2::Core* core, AdmaStream* s, uint32_t frames, uint32_t* read) {
-    uint32_t write = core->adma_write.load(std::memory_order_acquire);
-
-    *read = core->adma_read.load(std::memory_order_relaxed);
-
+static uint32_t prepare_stream(Stream* s, uint32_t write, uint32_t cap, uint32_t frames, uint32_t* read) {
     uint32_t avail = write - *read;
     uint32_t delta = write - s->last_write;
 
@@ -70,18 +66,17 @@ static uint32_t prepare_adma_stream(spu2::Core* core, AdmaStream* s, uint32_t fr
     s->idle_frames = delta != 0 ? 0 : s->idle_frames + frames;
 
     // reset the stream
-    if (s->idle_frames >= ADMA_RESET_FRAMES) {
+    if (s->idle_frames >= STREAM_RESET_FRAMES) {
         s->burst = 0;
     }
 
     // delta valid
-    if (delta <= core->adma_buffer_max_size) {
+    if (delta <= cap) {
         s->burst = std::max(s->burst, delta);
     }
 
-    const uint32_t cap = core->adma_buffer_max_size;
-    uint32_t start = std::clamp(s->burst + frames + ADMA_SAFETY_FRAMES, ADMA_START_FRAMES, cap / 2);
-    uint32_t limit = std::clamp(start + s->burst, ADMA_MAX_FRAMES, cap);
+    uint32_t start = std::clamp(s->burst + frames + STREAM_SAFETY_FRAMES, STREAM_START_FRAMES, cap / 2);
+    uint32_t limit = std::clamp(start + s->burst, STREAM_MAX_FRAMES, cap);
 
     // The stream is either desynced or over the sample count limit
     if (avail > cap) {
@@ -97,10 +92,10 @@ static uint32_t prepare_adma_stream(spu2::Core* core, AdmaStream* s, uint32_t fr
         s->window_frames += frames;
 
         // we're done
-        if (s->window_frames >= ADMA_WINDOW_FRAMES) {
+        if (s->window_frames >= STREAM_WINDOW_FRAMES) {
             const bool is_lower = s->window_min < s->low;
 
-            s->low += (s->window_min - s->low) * (is_lower ? ADMA_LOW_FALL : ADMA_LOW_RISE);
+            s->low += (s->window_min - s->low) * (is_lower ? STREAM_LOW_FALL : STREAM_LOW_RISE);
             s->window_frames = 0;
         }
 
@@ -108,22 +103,60 @@ static uint32_t prepare_adma_stream(spu2::Core* core, AdmaStream* s, uint32_t fr
     }
 
     const bool prebuffered = avail >= start;
-    const bool stream_tail = avail && s->idle_frames >= ADMA_IDLE_FRAMES;
+    const bool stream_tail = avail && s->idle_frames >= STREAM_IDLE_FRAMES;
 
     if (prebuffered || stream_tail) {
         s->playing = true;
         s->position = 0.0;
-        s->low = frames + ADMA_SAFETY_FRAMES;
+        s->low = frames + STREAM_SAFETY_FRAMES;
         s->window_frames = 0;
     }
 
     return avail;
 }
 
-static double adma_rate_ratio(AdmaStream* s, uint32_t frames) {
-    double error = (s->low - frames - ADMA_SAFETY_FRAMES) / ADMA_ERROR_FRAMES;
+static double stream_rate_ratio(Stream* s, uint32_t frames) {
+    double error = (s->low - frames - STREAM_SAFETY_FRAMES) / STREAM_ERROR_FRAMES;
 
-    return 1.0 + std::clamp(error * ADMA_MAX_DRIFT, -ADMA_MAX_DRIFT, ADMA_MAX_DRIFT);
+    return 1.0 + std::clamp(error * STREAM_MAX_DRIFT, -STREAM_MAX_DRIFT, STREAM_MAX_DRIFT);
+}
+
+static bool read_stream(const spu2::Sample* buf, uint32_t mask, uint32_t read, uint32_t avail, double* position, double step, float* l, float* r) {
+    uint32_t index = (uint32_t)*position;
+
+    if (index >= avail) {
+        return false;
+    }
+
+    float weight = (float)(*position - index);
+
+    spu2::Sample a = buf[(read + index) & mask];
+    spu2::Sample b = a;
+
+    if (index + 1 < avail) {
+        b = buf[(read + index + 1) & mask];
+    }
+
+    *l = a.s16[0] + (b.s16[0] - a.s16[0]) * weight;
+    *r = a.s16[1] + (b.s16[1] - a.s16[1]) * weight;
+    *position += step;
+
+    return true;
+}
+
+static uint32_t finish_stream(Stream* s, bool started, bool playing, double position, uint32_t avail, uint32_t read) {
+    uint32_t consumed = std::min((uint32_t)position, avail);
+
+    if (!started) {
+        consumed = 0;
+    } else if (!playing) {
+        consumed = avail;
+    }
+
+    s->playing = playing;
+    s->position = playing ? position - consumed : 0.0;
+
+    return read + consumed;
 }
 
 void update_adma(void* userdata, SDL_AudioStream* stream, int additional_amount, int total_amount) {
@@ -149,13 +182,17 @@ void update_adma(void* userdata, SDL_AudioStream* stream, int additional_amount,
     double base_step = (double)spu2->sample_rate / OUTPUT_RATE;
 
     for (int c = 0; c < 2; c++) {
-        AdmaStream* s = &iris->audio.adma[c];
+        Stream* s = &iris->audio.adma[c];
+        spu2::Core* core = &spu2->c[c];
 
-        avail[c] = prepare_adma_stream(&spu2->c[c], s, frames, &read[c]);
+        uint32_t write = core->adma_write.load(std::memory_order_acquire);
+
+        read[c] = core->adma_read.load(std::memory_order_relaxed);
+        avail[c] = prepare_stream(s, write, core->adma_buffer_max_size, frames, &read[c]);
         started[c] = s->playing;
         playing[c] = s->playing;
         position[c] = s->position;
-        step[c] = base_step * adma_rate_ratio(s, frames);
+        step[c] = base_step * stream_rate_ratio(s, frames);
 
         spu2::adma_gain(spu2, c, &gain_l[c], &gain_r[c]);
     }
@@ -172,28 +209,16 @@ void update_adma(void* userdata, SDL_AudioStream* stream, int additional_amount,
                 continue;
             }
 
-            uint32_t index = (uint32_t)position[c];
+            float sl, sr;
 
-            // underruu
-            if (index >= avail[c]) {
+            if (!read_stream(spu2->c[c].adma_buffer, mask, read[c], avail[c], &position[c], step[c], &sl, &sr)) {
                 playing[c] = false;
 
                 continue;
             }
 
-            float weight = (float)(position[c] - index);
-
-            spu2::Sample a = spu2->c[c].adma_buffer[(read[c] + index) & mask];
-            spu2::Sample b = a;
-
-            if (index + 1 < avail[c]) {
-                b = spu2->c[c].adma_buffer[(read[c] + index + 1) & mask];
-            }
-
-            l += (int32_t)((a.s16[0] + (b.s16[0] - a.s16[0]) * weight) * gain_l[c]);
-            r += (int32_t)((a.s16[1] + (b.s16[1] - a.s16[1]) * weight) * gain_r[c]);
-
-            position[c] += step[c];
+            l += (int32_t)(sl * gain_l[c]);
+            r += (int32_t)(sr * gain_r[c]);
         }
 
         iris->audio.audio_buf[i].s16[0] = silent ? 0 : clamp_s16(l * iris->audio.volume);
@@ -201,20 +226,9 @@ void update_adma(void* userdata, SDL_AudioStream* stream, int additional_amount,
     }
 
     for (int c = 0; c < 2; c++) {
-        AdmaStream* s = &iris->audio.adma[c];
+        uint32_t next = finish_stream(&iris->audio.adma[c], started[c], playing[c], position[c], avail[c], read[c]);
 
-        uint32_t consumed = std::min((uint32_t)position[c], avail[c]);
-
-        if (!started[c]) {
-            consumed = 0;
-        } else if (!playing[c]) {
-            consumed = avail[c];
-        }
-
-        s->playing = playing[c];
-        s->position = playing[c] ? position[c] - consumed : 0.0;
-
-        spu2->c[c].adma_read.store(read[c] + consumed, std::memory_order_release);
+        spu2->c[c].adma_read.store(next, std::memory_order_release);
     }
 
     SDL_PutAudioStreamData(stream, (void*)iris->audio.audio_buf.data(), frames * sizeof(spu2::Sample));
@@ -222,45 +236,42 @@ void update_adma(void* userdata, SDL_AudioStream* stream, int additional_amount,
 
 static std::vector <spu2::Sample> samples;
 
-static spu2::Sample next_voice_sample(Instance* iris, spu2::Spu2* spu2) {
-    spu2::Sample s;
-
 #if SPU2_SYNC
-    if (!spu2::pop_sample(spu2, &s))
-        s.u32 = 0;
-#else
-    s = spu2::get_sample(spu2, !(iris->audio.mute || iris->audio.mute_adma));
-#endif
+static void render_voices(Instance* iris, spu2::Spu2* spu2, uint32_t frames) {
+    Stream* s = &iris->audio.voice;
 
-    return s;
+    uint32_t write = spu2->out_write.load(std::memory_order_acquire);
+    uint32_t read = spu2->out_read.load(std::memory_order_relaxed);
+    uint32_t avail = prepare_stream(s, write, spu2::OUT_BUFFER_SIZE, frames, &read);
+
+    const bool started = s->playing;
+
+    bool playing = s->playing;
+    double position = s->position;
+    double step = (double)spu2->sample_rate / OUTPUT_RATE * stream_rate_ratio(s, frames);
+
+    for (uint32_t i = 0; i < frames; i++) {
+        float l = 0.0f, r = 0.0f;
+
+        if (playing && !read_stream(spu2->out_buffer, spu2::OUT_BUFFER_SIZE - 1, read, avail, &position, step, &l, &r)) {
+            playing = false;
+        }
+
+        samples[i].s16[0] = iris->audio.mute ? 0 : clamp_s16(l * iris->audio.volume);
+        samples[i].s16[1] = iris->audio.mute ? 0 : clamp_s16(r * iris->audio.volume);
+    }
+
+    spu2->out_read.store(finish_stream(s, started, playing, position, avail, read), std::memory_order_release);
 }
-
-void update_spu2(void* userdata, SDL_AudioStream* stream, int additional_amount, int total_amount) {
-    Instance* iris = (Instance*)userdata;
-
-    additional_amount /= sizeof(spu2::Sample);
-
-    if (iris->debug.pause)
-        std::this_thread::sleep_for(std::chrono::milliseconds(1));
-
-    if (iris->debug.pause || !additional_amount)
-        return;
-
-    // printf("audio: iop cycles elapsed since last sync: %llu\n", iris->ps2->iop->total_cycles - prev_iop_cycles);
-
-    spu2::Spu2* spu2 = iris->ps2->spu2;
-
-    // FILE* file = fopen("audio.raw", "ab");
-
-    samples.resize(additional_amount);
-
+#else
+static void render_voices(Instance* iris, spu2::Spu2* spu2, uint32_t frames) {
     double step = (double)spu2->sample_rate / OUTPUT_RATE;
     double position = iris->audio.voice_position;
 
-    for (int i = 0; i < additional_amount; i++) {
+    for (uint32_t i = 0; i < frames; i++) {
         while (position >= 1.0) {
             iris->audio.voice_prev = iris->audio.voice_next;
-            iris->audio.voice_next = next_voice_sample(iris, spu2);
+            iris->audio.voice_next = spu2::get_sample(spu2, !(iris->audio.mute || iris->audio.mute_adma));
 
             position -= 1.0;
         }
@@ -279,8 +290,25 @@ void update_spu2(void* userdata, SDL_AudioStream* stream, int additional_amount,
     }
 
     iris->audio.voice_position = position;
+}
+#endif
 
-    SDL_PutAudioStreamData(stream, (void*)samples.data(), samples.size() * sizeof(spu2::Sample));
+void update_spu2(void* userdata, SDL_AudioStream* stream, int additional_amount, int total_amount) {
+    Instance* iris = (Instance*)userdata;
+
+    uint32_t frames = (uint32_t)additional_amount / sizeof(spu2::Sample);
+
+    if (iris->debug.pause)
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+
+    if (iris->debug.pause || !frames)
+        return;
+
+    samples.resize(frames);
+
+    render_voices(iris, iris->ps2->spu2, frames);
+
+    SDL_PutAudioStreamData(stream, (void*)samples.data(), frames * sizeof(spu2::Sample));
 }
 
 bool init(Instance* iris) {

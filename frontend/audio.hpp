@@ -36,7 +36,7 @@ namespace iris {
 struct Instance;
 
 namespace audio {
-    struct AdmaStream {
+    struct Stream {
         double position = 0.0;
         double low = 0.0;
         uint32_t window_min = 0;

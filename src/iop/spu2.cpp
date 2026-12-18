@@ -1609,18 +1609,6 @@ void tick(Spu2* spu2, int cycles) {
     }
 }
 
-int pop_sample(Spu2* spu2, Sample* out) {
-    uint32_t r = spu2->out_read.load(std::memory_order_relaxed);
-
-    if (r == spu2->out_write.load(std::memory_order_acquire))
-        return 0;
-
-    *out = spu2->out_buffer[r & (OUT_BUFFER_SIZE - 1)];
-    spu2->out_read.store(r + 1, std::memory_order_release);
-
-    return 1;
-}
-
 int is_adma_active(Spu2* spu2, int c) {
     return spu2->c[c].memin_write_addr >= 0x400;
 }
