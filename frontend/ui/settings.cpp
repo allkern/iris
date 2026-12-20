@@ -440,15 +440,15 @@ enum SettingsPage {
 
 static const ImVec4 SETTINGS_AMBER = ImVec4(211.0/255.0, 167.0/255.0, 30.0/255.0, 1.0);
 
-static void restart_note(bool pending) {
-    using namespace ImGui;
+// static void restart_note(bool pending) {
+//     using namespace ImGui;
 
-    if (pending) {
-        TextColored(SETTINGS_AMBER, ICON_MS_RESTART_ALT " Restart Iris to apply");
-    } else {
-        TextDisabled(ICON_MS_RESTART_ALT " Requires restart");
-    }
-}
+//     if (pending) {
+//         TextColored(SETTINGS_AMBER, ICON_MS_RESTART_ALT " Restart Iris to apply");
+//     } else {
+//         TextDisabled(ICON_MS_RESTART_ALT " Requires restart");
+//     }
+// }
 
 static const char* settings_buttons[] = {
     " " ICON_MS_DEPLOYED_CODE "  System",
@@ -574,6 +574,8 @@ static void show_system_settings(Instance* iris, Settings& draft) {
 
     Text("Model");
 
+    SetNextItemWidth(300);
+
     if (BeginCombo("##combo", system_names[draft.system.model])) {
         for (int i = 0; i < IM_ARRAYSIZE(system_names); i++) {
             if (imgui::Selectable(system_names[i], i == draft.system.model)) {
@@ -629,6 +631,8 @@ static void show_system_settings(Instance* iris, Settings& draft) {
         gs::VIDEO_MODE_PAL
     };
 
+    SetNextItemWidth(300);
+
     if (BeginCombo("##videomode", video_mode_names[draft.system.video_mode])) {
         for (int mode : video_mode_order) {
             if (imgui::Selectable(video_mode_names[mode], draft.system.video_mode == mode)) {
@@ -657,6 +661,8 @@ static void show_system_settings(Instance* iris, Settings& draft) {
     char buf[16];
 
     snprintf(buf, 16, "%dx", draft.system.timescale);
+
+    SetNextItemWidth(300);
 
     if (BeginCombo("##timescale", buf)) {
         for (int i = 0; i < 9; i++) {
@@ -809,8 +815,8 @@ static void show_system_settings(Instance* iris, Settings& draft) {
     imgui::section(iris, "Logging");
 
     PushStyleVarY(ImGuiStyleVar_FramePadding, 2.0F);
-    Checkbox("Log to system console", &draft.logging.to_console);
 
+    Checkbox("Log to system console", &draft.logging.to_console);
     Checkbox("Log to file", &draft.logging.to_file);
 
     PopStyleVar();
@@ -847,6 +853,7 @@ static void show_system_settings(Instance* iris, Settings& draft) {
     imgui::section(iris, "Misc.");
 
     PushStyleVarY(ImGuiStyleVar_FramePadding, 2.0F);
+
     Checkbox("Start games automatically", &draft.system.autostart);
     Checkbox("Skip FMVs", &draft.system.skip_fmv);
     Checkbox("Keep arcade files extracted from archives", &draft.arcade.cache_files);
@@ -859,6 +866,10 @@ static void show_system_settings(Instance* iris, Settings& draft) {
 
     SetItemTooltip("Required for Linux and PSBBN!");
 
+    Checkbox("Synchronous SPU2", &draft.system.spu2_sync);
+
+    SetItemTooltip("Mixes SPU2 voices on the emulation thread");
+
     imgui::section(iris, "Patches");
 
     Checkbox("Enable patches", &draft.system.enable_patches);
@@ -868,6 +879,8 @@ static void show_system_settings(Instance* iris, Settings& draft) {
 
     Checkbox("Apply patches when inserting discs", &draft.system.apply_patches_on_insert);
     SetItemTooltip("Switches to the patches for a disc as soon as it is inserted, instead of waiting for the next reset");
+
+    PopStyleVar();
 
     EndDisabled();
 
@@ -891,22 +904,45 @@ static void show_system_settings(Instance* iris, Settings& draft) {
         imgui::badge(ICON_MS_INFO "  Disabled", imgui::BADGE_AMBER);
     }
 
+    PopStyleVar();
+
     TextDisabled(ICON_MS_WARNING " Anything other than Modbo flash dumps will likely not work.");
     TextDisabled("Please open an issue (Help > Report an issue) if your dump doesn't work.");
-
-    PopStyleVar();
 
     Spacing();
 
     BeginDisabled(!draft.modchip.enabled);
 
-    mg_key_input(iris, "Flash image", "##modchip_flash", draft.modchip.flash_path);
+    SetNextItemWidth(300);
+
+    imgui::text_input("##modchip_flash", &draft.modchip.flash_path, "e.g. MODBO50.BIN");
+
+    SameLine();
+
+    if (Button(ICON_MS_FOLDER "##rom0")) {
+        audio::mute(iris);
+
+        auto f = pfd::open_file("Select Modchip Flash image file", "", {
+            "BIOS dumps (*.bin; *.rom0)", "*.bin *.rom0",
+            "All Files (*.*)", "*"
+        });
+
+        while (!f.ready());
+
+        audio::unmute(iris);
+
+        if (f.result().size()) {
+            draft.modchip.flash_path = f.result().at(0);
+        }
+    }
 
     EndDisabled();
 
     imgui::section(iris, "DIP Switches");
 
     Text("System 246/256 (SW1)");
+
+    PushStyleVarY(ImGuiStyleVar_FramePadding, 2.0F);
 
     Checkbox("RGB level 0.7Vp-p", &draft.arcade.rgb_level);
     Checkbox("31kHz output", &draft.arcade.monitor_frequency);
@@ -933,6 +969,8 @@ static void show_hardware_renderer_settings(Instance* iris, Settings& draft) {
     Text("Internal resolution");
 
     int internal_resolution = std::clamp(draft.graphics.hardware.internal_resolution, 0, IM_ARRAYSIZE(internal_resolution_names) - 1);
+
+    SetNextItemWidth(300);
 
     if (BeginCombo("##internalresolution", internal_resolution_names[internal_resolution])) {
         for (int i = 0; i < IM_ARRAYSIZE(internal_resolution_names); i++) {
@@ -972,6 +1010,8 @@ static void show_hardware_renderer_settings(Instance* iris, Settings& draft) {
 
     int color_depth = std::clamp(draft.graphics.hardware.color_depth, 0, IM_ARRAYSIZE(color_depth_names) - 1);
 
+    SetNextItemWidth(300);
+
     if (BeginCombo("##colordepth", color_depth_names[color_depth])) {
         for (int i = 0; i < IM_ARRAYSIZE(color_depth_names); i++) {
             if (imgui::Selectable(color_depth_names[i], color_depth == i)) {
@@ -1010,6 +1050,8 @@ static void show_hardware_renderer_settings(Instance* iris, Settings& draft) {
         gs::VIDEO_MODE_PAL
     };
 
+    SetNextItemWidth(300);
+
     if (BeginCombo("##videostandard", video_standard_names[draft.graphics.hardware.analog_system])) {
         for (int i : video_standard_order) {
             if (imgui::Selectable(video_standard_names[i], draft.graphics.hardware.analog_system == i)) {
@@ -1026,6 +1068,8 @@ static void show_hardware_renderer_settings(Instance* iris, Settings& draft) {
         "S-Video",
         "Component"
     };
+
+    SetNextItemWidth(300);
 
     if (BeginCombo("##cabletype", cable_type_names[draft.graphics.hardware.analog_cable])) {
         for (int i = 0; i < IM_ARRAYSIZE(cable_type_names); i++) {
@@ -1055,6 +1099,8 @@ static void show_hardware_renderer_settings(Instance* iris, Settings& draft) {
     } else {
         decode_filter_index = 0;
     }
+
+    SetNextItemWidth(300);
 
     if (BeginCombo("##decodefilter", decode_filter_names[decode_filter_index])) {
         for (int i = 0; i < IM_ARRAYSIZE(decode_filter_names); i++) {
@@ -1109,6 +1155,8 @@ static void show_graphics_settings(Instance* iris, Settings& draft) {
 
     Text("Renderer");
 
+    SetNextItemWidth(300);
+
     if (BeginCombo("##renderer", settings_renderer_names[draft.graphics.renderer_backend], ImGuiComboFlags_HeightSmall)) {
         for (int i = 0; i < 3; i++) {
             BeginDisabled(i == gs::renderer::BACKEND_SOFTWARE || iris->ui.loading_file_active);
@@ -1124,6 +1172,8 @@ static void show_graphics_settings(Instance* iris, Settings& draft) {
     }
 
     Text("Aspect mode");
+
+    SetNextItemWidth(300);
 
     if (BeginCombo("##aspectmode", settings_aspect_mode_names[draft.graphics.aspect_mode])) {
         for (int i = 0; i < 7; i++) {
@@ -1144,6 +1194,8 @@ static void show_graphics_settings(Instance* iris, Settings& draft) {
     Text("Scale");
 
     char buf[16]; snprintf(buf, 16, "%.1fx", (float)draft.graphics.scale);
+
+    SetNextItemWidth(300);
 
     if (BeginCombo("##scale", buf, ImGuiComboFlags_HeightSmall)) {
         for (int i = 2; i <= 6; i++) {
@@ -1168,6 +1220,8 @@ static void show_graphics_settings(Instance* iris, Settings& draft) {
         "Cubic"
     };
 
+    SetNextItemWidth(300);
+
     if (BeginCombo("##scalingfilter", filter_names[draft.graphics.filter])) {
         for (int i = 0; i < 4; i++) {
             BeginDisabled(i == render::CUBIC && !iris->vk.cubic_supported);
@@ -1185,6 +1239,8 @@ static void show_graphics_settings(Instance* iris, Settings& draft) {
 
     Text("Rotation");
 
+    SetNextItemWidth(300);
+
     if (BeginCombo("##rotation", settings_rotation_names[rotation_index])) {
         for (int i = 0; i < 4; i++) {
             if (imgui::Selectable(settings_rotation_names[i], rotation_index == i)) {
@@ -1196,6 +1252,8 @@ static void show_graphics_settings(Instance* iris, Settings& draft) {
     }
 
     Text("Window mode");
+
+    SetNextItemWidth(300);
 
     if (BeginCombo("##windowmode", settings_fullscreen_names[draft.graphics.fullscreen])) {
         for (int i = 0; i < 2; i++) {
@@ -1211,6 +1269,8 @@ static void show_graphics_settings(Instance* iris, Settings& draft) {
 
     Text("Present mode");
 
+    SetNextItemWidth(300);
+
     if (BeginCombo("##presentmode", settings_present_mode_names[draft.graphics.present_mode])) {
         for (int i = 0; i < IM_ARRAYSIZE(settings_present_mode_names); i++) {
             if (imgui::Selectable(settings_present_mode_names[i], draft.graphics.present_mode == i)) {
@@ -1224,6 +1284,8 @@ static void show_graphics_settings(Instance* iris, Settings& draft) {
     BeginDisabled(draft.graphics.present_mode != render::FPS_30 && draft.graphics.present_mode != render::FPS_60);
 
     Text("Frame pacing");
+
+    SetNextItemWidth(300);
 
     if (BeginCombo("##framepacing", settings_frame_pacing_names[draft.graphics.frame_pacing])) {
         for (int i = 0; i < IM_ARRAYSIZE(settings_frame_pacing_names); i++) {
@@ -1268,11 +1330,13 @@ static void show_graphics_settings(Instance* iris, Settings& draft) {
         hint = iris->vk.vulkan_gpus[draft.vulkan.physical_device].name.c_str();
     }
 
-    SameLine();
+    // SameLine();
 
-    restart_note(draft.vulkan != iris->applets.settings.startup.vulkan);
+    // restart_note(draft.vulkan != iris->applets.settings.startup.vulkan);
 
     PushStyleVarY(ImGuiStyleVar_ItemSpacing, 5.0F);
+
+    SetNextItemWidth(300);
 
     if (BeginCombo("##gpu", hint)) {
         if (imgui::Selectable("Auto", draft.vulkan.physical_device < 0)) {
@@ -1533,6 +1597,8 @@ static void show_mappings_editor(Instance* iris, Settings& draft) {
 
     Text("Mapping");
 
+    SetNextItemWidth(300);
+
     if (BeginCombo("##mapping", draft.input.maps[selected_mapping].name.c_str())) {
         int i = 0;
 
@@ -1664,6 +1730,8 @@ static void show_pointer_settings(Instance* iris, Settings& draft) {
 
     SetNextItemWidth(300.0);
 
+    SetNextItemWidth(300);
+
     if (BeginCombo("##pointermode", pointer_mode_names[mode])) {
         for (int i = 0; i < IM_ARRAYSIZE(pointer_mode_names); i++) {
             if (imgui::Selectable(pointer_mode_names[i], i == mode)) {
@@ -1710,6 +1778,8 @@ void show_usb_port(Instance* iris, int port) {
     Text("Device");
 
     SetNextItemWidth(300.0);
+
+    SetNextItemWidth(300);
 
     if (BeginCombo("##usbdevice", current_name ? current_name : "None")) {
         for (int i = 0; i < usb::USB_DEVICE_TYPE_COUNT; i++) {
@@ -2229,6 +2299,7 @@ static void for_each_draft_field(Settings& live, Settings& base, Settings& draft
     f(live.system.skip_fmv, base.system.skip_fmv, draft.system.skip_fmv);
     f(live.system.frame_pipelining, base.system.frame_pipelining, draft.system.frame_pipelining);
     f(live.system.emulate_mmu, base.system.emulate_mmu, draft.system.emulate_mmu);
+    f(live.system.spu2_sync, base.system.spu2_sync, draft.system.spu2_sync);
     f(live.system.enable_patches, base.system.enable_patches, draft.system.enable_patches);
     f(live.system.apply_patches_on_insert, base.system.apply_patches_on_insert, draft.system.apply_patches_on_insert);
 
@@ -2359,6 +2430,10 @@ static void apply_changes(Instance* iris, const Settings& previous) {
 
     if (current.system.emulate_mmu != previous.system.emulate_mmu) {
         ee::set_mmu(iris->ps2->ee, current.system.emulate_mmu);
+    }
+
+    if (current.system.spu2_sync != previous.system.spu2_sync) {
+        spu2::set_sync(iris->ps2->spu2, current.system.spu2_sync);
     }
 
     if (current.network.mac_address != previous.network.mac_address) {
@@ -3216,6 +3291,7 @@ static void show_misc_settings(Instance* iris, Settings& draft) {
 
 #define THEME(id)     if (imgui::Selectable(theme_names[id], draft.ui.theme == id)) {         draft.ui.theme = id;     }
 
+SetNextItemWidth(300);
     if (BeginCombo("##theme", theme_names[draft.ui.theme])) {
         PushFont(iris->ui.font_small);
         TextDisabled("Dark");
@@ -3260,10 +3336,12 @@ static void show_misc_settings(Instance* iris, Settings& draft) {
     Checkbox("Enable viewports", &draft.ui.enable_viewports); SameLine();
     PopStyleVar();
 
-    restart_note(draft.ui.enable_viewports != iris->applets.settings.startup.ui.enable_viewports);
+    // restart_note(draft.ui.enable_viewports != iris->applets.settings.startup.ui.enable_viewports);
 
 #ifdef _WIN32
     Text("Titlebar style (Windows only)");
+
+    SetNextItemWidth(300);
 
     if (BeginCombo("##titlebar_style", titlebar_style_names[draft.ui.windows_titlebar_style])) {
         for (int i = 0; i < 2; i++) {
@@ -3342,6 +3420,8 @@ static void show_misc_settings(Instance* iris, Settings& draft) {
 
     Text("Color scheme");
 
+    SetNextItemWidth(300);
+
     if (BeginCombo("##codeview_color_scheme", codeview_color_scheme_names[draft.ui.codeview_color_scheme])) {
         PushFont(iris->ui.font_small);
         TextDisabled("Dark");
@@ -3404,6 +3484,8 @@ static void show_misc_settings(Instance* iris, Settings& draft) {
 
     Text("Format");
 
+    SetNextItemWidth(300);
+
     if (BeginCombo("##screenshotformat", format_names[draft.screenshots.format])) {
         for (int i = 0; i < 4; i++) {
             if (imgui::Selectable(format_names[i], draft.screenshots.format == i)) {
@@ -3415,6 +3497,8 @@ static void show_misc_settings(Instance* iris, Settings& draft) {
     }
 
     Text("Resolution mode");
+
+    SetNextItemWidth(300);
 
     if (BeginCombo("##screenshotmode", mode_names[draft.screenshots.mode])) {
         for (int i = 0; i < 2; i++) {
@@ -3428,6 +3512,8 @@ static void show_misc_settings(Instance* iris, Settings& draft) {
 
     if (draft.screenshots.format == render::JPG) {
         Text("JPG Quality");
+
+        SetNextItemWidth(300);
 
         if (BeginCombo("##jpgquality", jpg_quality_names[draft.screenshots.jpg_quality_mode])) {
             for (int i = 0; i < 6; i++) {
@@ -3463,9 +3549,9 @@ static void show_misc_settings(Instance* iris, Settings& draft) {
     AlignTextToFramePadding();
 
     if (iris->settings.magicgate.enabled && cdvd::mg_ready(iris->ps2->cdvd)) {
-        imgui::badge(ICON_MS_CHECK "  Key store ready", imgui::BADGE_GREEN);
+        imgui::badge(ICON_MS_CHECK "  Ready", imgui::BADGE_GREEN);
     } else {
-        imgui::badge(ICON_MS_INFO "  Using HLE authentication", imgui::BADGE_AMBER);
+        imgui::badge(ICON_MS_INFO "  Fallback (HLE)", imgui::BADGE_AMBER);
     }
 
     PopStyleVar();
@@ -3509,6 +3595,9 @@ static void show_shader_settings(Instance* iris, Settings& draft) {
     Separator();
 
     Text("Add shader");
+
+    SetNextItemWidth(300);
+
     if (BeginCombo("##combo", selected_shader)) {
         for (int i = 0; i < IM_ARRAYSIZE(builtin_shader_names); i++) {
             if (imgui::Selectable(builtin_shader_names[i], selected_shader == builtin_shader_names[i])) {
@@ -3532,6 +3621,8 @@ static void show_shader_settings(Instance* iris, Settings& draft) {
     }
 
     // Text("Preset");
+
+    SetNextItemWidth(300);
 
     // if (BeginCombo("##presets", selected_shader)) {
     //     for (int i = 0; i < 3; i++) {
