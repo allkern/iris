@@ -31,9 +31,7 @@
 
 namespace iris::spu2 {
 
-#if !SPU2_SYNC
 static void env_catchup(Spu2* spu2, int c, int vi);
-#endif
 
 FILE* output = NULL;
 uint32_t chunk_size = 0;
@@ -187,6 +185,8 @@ void reset(Spu2* spu2) {
     uint32_t voice_mute0 = spu2->voice_mute[0].load(std::memory_order_relaxed);
     uint32_t voice_mute1 = spu2->voice_mute[1].load(std::memory_order_relaxed);
 
+    bool sync = spu2->sync.load(std::memory_order_relaxed);
+
     logger::Logger* logger = spu2->logger;
     size_t logger_id = spu2->logger_id;
 
@@ -200,6 +200,8 @@ void reset(Spu2* spu2) {
 
     spu2->voice_mute[0].store(voice_mute0, std::memory_order_relaxed);
     spu2->voice_mute[1].store(voice_mute1, std::memory_order_relaxed);
+
+    spu2->sync.store(sync, std::memory_order_relaxed);
 
     // CORE0/1 DMA status (ready)
     spu2->c[0].stat = 0x80;
@@ -377,9 +379,7 @@ void write_koff(Spu2* spu2, int c, int h, uint64_t data) {
 
         // spu2->c[c].v[i+h*16].playing = 0;
 
-#if !SPU2_SYNC
         env_catchup(spu2, c, v);
-#endif
 
         // iris_debug(spu2, "core {} voice {} koff", c, v);
         if (!spu2->c[c].v[v].playing)
@@ -485,9 +485,7 @@ void write_admas(Spu2* spu2, int c, uint64_t data) {
 }
 
 uint16_t get_voice_envx(Spu2* spu2, int c, int v) {
-#if !SPU2_SYNC
     env_catchup(spu2, c, v);
-#endif
 
     uint16_t envx = spu2->c[c].v[v].envx;
     uint16_t ret;
@@ -1209,8 +1207,10 @@ int16_t volume_step(Volume* vol) {
     return vol->current;
 }
 
-#if !SPU2_SYNC
 static void env_catchup(Spu2* spu2, int c, int vi) {
+    if (spu2->sync.load(std::memory_order_relaxed))
+        return;
+
     Core* cr = &spu2->c[c];
     Voice* v = &cr->v[vi];
 
@@ -1230,7 +1230,6 @@ static void env_catchup(Spu2* spu2, int c, int vi) {
 
     v->env_cycle += (uint64_t)samples * 768;
 }
-#endif
 
 Sample get_voice_sample(Spu2* spu2, int cr, int vc) {
     Core* c = &spu2->c[cr];
@@ -1241,9 +1240,7 @@ Sample get_voice_sample(Spu2* spu2, int cr, int vc) {
 
     handle_adsr(spu2, c, v);
 
-#if !SPU2_SYNC
     v->env_cycle += 768;
-#endif
 
     if (sample_index > 27) {
         sample_index -= 28;
@@ -1607,6 +1604,14 @@ void tick(Spu2* spu2, int cycles) {
             spu2->out_write.store(w + 1, std::memory_order_release);
         }
     }
+}
+
+void set_sync(Spu2* spu2, bool sync) {
+    spu2->sync.store(sync, std::memory_order_relaxed);
+}
+
+bool is_sync(Spu2* spu2) {
+    return spu2->sync.load(std::memory_order_relaxed);
 }
 
 int is_adma_active(Spu2* spu2, int c) {

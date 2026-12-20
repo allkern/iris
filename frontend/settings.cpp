@@ -277,11 +277,14 @@ bool parse_toml_settings(Instance* iris, bool reset) {
     iris->settings.system.enable_patches = system["enable_patches"].value_or(true);
     iris->settings.system.apply_patches_on_insert = system["apply_patches_on_insert"].value_or(true);
     iris->settings.arcade.rgb_level = system["system_2x6_rgb_level"].value_or(false);
-    iris->settings.arcade.monitor_frequency = system["system_2x6_monitor_frequency"].value_or(false);
+
+    // Soulcalibur II renders at half-res if this is set to false
+    iris->settings.arcade.monitor_frequency = system["system_2x6_monitor_frequency"].value_or(true);
     iris->settings.arcade.video_sync = system["system_2x6_video_sync"].value_or(false);
     iris->settings.magicgate.enabled = system["enable_magicgate"].value_or(true);
     iris->settings.modchip.enabled = system["enable_modchip"].value_or(false);
     iris->settings.system.emulate_mmu = system["emulate_mmu"].value_or(false);
+    iris->settings.system.spu2_sync = system["spu2_sync"].value_or(false);
     iris->p2io_input_type = system["p2io_input_type"].value_or(kp2::p2io::INPUT_THRILL_DRIVE);
     iris->settings.system.video_mode = system["video_mode"].value_or((int)gs::VIDEO_MODE_AUTO);
 
@@ -635,6 +638,7 @@ bool init(Instance* iris) {
 
     ee::set_fmv_skip(iris->ps2->ee, iris->settings.system.skip_fmv);
     ee::set_mmu(iris->ps2->ee, iris->settings.system.emulate_mmu);
+    spu2::set_sync(iris->ps2->spu2, iris->settings.system.spu2_sync);
 
     speed::load_flash(iris->ps2->speed, iris->settings.paths.flash_path.c_str());
     speed::load_hdd(iris->ps2->speed, iris->settings.paths.hdd_path.c_str());
@@ -706,6 +710,7 @@ void save(Instance* iris) {
             { "enable_magicgate", iris->settings.magicgate.enabled },
             { "enable_modchip", iris->settings.modchip.enabled },
             { "emulate_mmu", iris->settings.system.emulate_mmu },
+            { "spu2_sync", iris->settings.system.spu2_sync },
             { "p2io_input_type", iris->p2io_input_type },
             { "video_mode", iris->settings.system.video_mode }
         } },

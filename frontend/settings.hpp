@@ -57,6 +57,7 @@ struct SystemSettings {
     bool skip_fmv = false;
     bool frame_pipelining = true;
     bool emulate_mmu = false;
+    bool spu2_sync = false;
     bool enable_patches = true;
     bool apply_patches_on_insert = true;
 
@@ -82,7 +83,7 @@ struct ArcadeSettings {
     bool cache_files = false;
     bool dongle_boot = true;
     bool rgb_level = false;
-    bool monitor_frequency = false;
+    bool monitor_frequency = true;
     bool video_sync = false;
 
     bool operator==(const ArcadeSettings&) const = default;

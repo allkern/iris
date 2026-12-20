@@ -255,6 +255,7 @@ struct Instance {
         std::vector <spu2::Sample> audio_buf;
         audio::Stream adma[2];
         audio::Stream voice;
+        bool voice_sync = false;
         double voice_position = 0.0;
         spu2::Sample voice_prev = {};
         spu2::Sample voice_next = {};

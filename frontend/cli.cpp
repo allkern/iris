@@ -393,6 +393,8 @@ static const Option g_options[] = {
         [](Instance* i, const Value& v) { set(i, i->settings.system.skip_fmv, v.flag); } },
     { "mmu", 0, FLAG, nullptr, "Emulate the EE MMU",
         [](Instance* i, const Value& v) { set(i, i->settings.system.emulate_mmu, v.flag); } },
+    { "spu2-sync", 0, FLAG, nullptr, "Mix SPU2 voices on the emulation thread",
+        [](Instance* i, const Value& v) { set(i, i->settings.system.spu2_sync, v.flag); } },
     { "mac", 0, TEXT, "ADDR", "SMAP MAC address, e.g. 00:04:1F:82:30:31",
         [](Instance* i, const Value& v) {
             uint8_t mac[6];

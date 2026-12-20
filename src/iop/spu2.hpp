@@ -39,17 +39,6 @@ namespace iris::spu2 {
 
 inline constexpr auto RAM_SIZE = 0x100000; // 2 MB
 
-// SPU2 generation mode:
-//   1 = synchronous: the voice mix is produced on the emulation thread, one
-//       sample per 768 IOP cycles, into the SPSC ring below which the audio
-//       thread drains. Accurate envelope/IRQ timing, but underruns if we're
-//       not running at full speed
-//   0 = asynchronous: the audio thread generates the mix on demand. Cheaper
-//       and can never underrun. Works fine for most games except e.g. Ace Combat 04
-//       and the intro on Ridge Racer V, which stream audio through SPU2 voices
-//       rather than ADMA
-#define SPU2_SYNC 0
-
 inline constexpr auto IOP_CLOCK_DIVIDER = 8;
 inline constexpr auto CYCLES_PER_SAMPLE = 768;
 inline constexpr auto CONSOLE_SAMPLE_RATE = 48000;
@@ -285,6 +274,7 @@ struct Spu2 {
     uint64_t emu_cycle;
     uint32_t reverb_cycles;
 
+    std::atomic <bool> sync = false;
     std::atomic <uint32_t> deferred_irq = 0;
     std::atomic <uint32_t> voice_mute[2] = { 0, 0 };
 
@@ -306,6 +296,8 @@ void destroy(Spu2* spu2);
 Sample get_sample(Spu2* spu, int adma_enable);
 void tick(Spu2* spu2, int cycles);
 void service(Spu2* spu2);
+void set_sync(Spu2* spu2, bool sync);
+bool is_sync(Spu2* spu2);
 Sample get_voice_sample(Spu2* spu2, int c, int v);
 Sample get_adma_sample(Spu2* spu2, int c);
 void start_adma(Spu2* spu2, int c);

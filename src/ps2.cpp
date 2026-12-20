@@ -502,13 +502,12 @@ void cycle(Ps2* ps2) {
 
         iop::timers::tick_cycles(ps2->iop_timers, cycles / 2);
 
-#if SPU2_SYNC
-        spu2::tick(ps2->spu2, ps2->timescale * cycles);
-#else
         ps2->spu2->emu_cycle += (uint64_t)ps2->timescale * cycles;
 
+        if (spu2::is_sync(ps2->spu2)) [[unlikely]]
+            spu2::tick(ps2->spu2, ps2->timescale * cycles);
+
         spu2::service(ps2->spu2);
-#endif
 
         ps2->iop_cycles -= cycles;
         ps2->ee_cycles -= cycles * 8;

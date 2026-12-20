@@ -236,12 +236,20 @@ void update_adma(void* userdata, SDL_AudioStream* stream, int additional_amount,
 
 static std::vector <spu2::Sample> samples;
 
-#if SPU2_SYNC
-static void render_voices(Instance* iris, spu2::Spu2* spu2, uint32_t frames) {
+static void render_voices_sync(Instance* iris, spu2::Spu2* spu2, uint32_t frames) {
     Stream* s = &iris->audio.voice;
 
     uint32_t write = spu2->out_write.load(std::memory_order_acquire);
     uint32_t read = spu2->out_read.load(std::memory_order_relaxed);
+
+    if (!iris->audio.voice_sync) {
+        *s = {};
+        s->last_write = write;
+        read = write;
+
+        iris->audio.voice_sync = true;
+    }
+
     uint32_t avail = prepare_stream(s, write, spu2::OUT_BUFFER_SIZE, frames, &read);
 
     const bool started = s->playing;
@@ -263,8 +271,10 @@ static void render_voices(Instance* iris, spu2::Spu2* spu2, uint32_t frames) {
 
     spu2->out_read.store(finish_stream(s, started, playing, position, avail, read), std::memory_order_release);
 }
-#else
-static void render_voices(Instance* iris, spu2::Spu2* spu2, uint32_t frames) {
+
+static void render_voices_async(Instance* iris, spu2::Spu2* spu2, uint32_t frames) {
+    iris->audio.voice_sync = false;
+
     double step = (double)spu2->sample_rate / OUTPUT_RATE;
     double position = iris->audio.voice_position;
 
@@ -291,7 +301,6 @@ static void render_voices(Instance* iris, spu2::Spu2* spu2, uint32_t frames) {
 
     iris->audio.voice_position = position;
 }
-#endif
 
 void update_spu2(void* userdata, SDL_AudioStream* stream, int additional_amount, int total_amount) {
     Instance* iris = (Instance*)userdata;
@@ -306,7 +315,13 @@ void update_spu2(void* userdata, SDL_AudioStream* stream, int additional_amount,
 
     samples.resize(frames);
 
-    render_voices(iris, iris->ps2->spu2, frames);
+    spu2::Spu2* spu2 = iris->ps2->spu2;
+
+    if (spu2::is_sync(spu2)) {
+        render_voices_sync(iris, spu2, frames);
+    } else {
+        render_voices_async(iris, spu2, frames);
+    }
 
     SDL_PutAudioStreamData(stream, (void*)samples.data(), frames * sizeof(spu2::Sample));
 }
