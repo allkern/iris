@@ -37,6 +37,7 @@ static inline uint8_t get_model_byte(Ds* ds) {
         default: return 0x79;
     }
 }
+
 static inline void cmd_set_vref_param(sio2::Sio2* sio2, Ds* ds) {
     iris_debug(ds, "cmd_set_vref_param");
 
@@ -50,6 +51,7 @@ static inline void cmd_set_vref_param(sio2::Sio2* sio2, Ds* ds) {
     queue::push(sio2->out, 0x00);
     queue::push(sio2->out, 0x5a);
 }
+
 static inline void cmd_query_masked(sio2::Sio2* sio2, Ds* ds) {
     iris_debug(ds, "cmd_query_masked");
 
@@ -73,21 +75,29 @@ static inline void cmd_query_masked(sio2::Sio2* sio2, Ds* ds) {
         queue::push(sio2->out, 0x5a);
     }
 }
+
 static inline void push_buttons(sio2::Sio2* sio2, Ds* ds) {
     uint16_t buttons = ds->buttons & ~ds->held;
 
     queue::push(sio2->out, buttons & 0xff);
     queue::push(sio2->out, buttons >> 8);
 }
+
 static inline uint8_t axis_value(Ds* ds, int axis, uint8_t value) {
     return ds->axis_override[axis] < 0 ? value : (uint8_t)ds->axis_override[axis];
 }
+
 static inline void push_axes(sio2::Sio2* sio2, Ds* ds) {
     queue::push(sio2->out, axis_value(ds, RIGHT_H, ds->ax_right_x));
     queue::push(sio2->out, axis_value(ds, RIGHT_V, ds->ax_right_y));
     queue::push(sio2->out, axis_value(ds, LEFT_H, ds->ax_left_x));
     queue::push(sio2->out, axis_value(ds, LEFT_V, ds->ax_left_y));
 }
+
+static inline bool is_pressed(Ds* ds, Button button) {
+    return (ds->buttons & (uint32_t)button) == 0;
+}
+
 static inline void cmd_read_data(sio2::Sio2* sio2, Ds* ds) {
     iris_debug(ds, "cmd_read_data({:04x})", ds->buttons);
 
@@ -103,23 +113,26 @@ static inline void cmd_read_data(sio2::Sio2* sio2, Ds* ds) {
         // Push pressure bytes (only in DualShock 2 mode)
         // Note: Some games (e.g. OutRun 2 SP/2006) won't register inputs
         //       if the pressure values are 0, so we push the max value
-        //       instead
-        if (ds->mode == 2) {
-            queue::push(sio2->out, 0xff);
-            queue::push(sio2->out, 0xff);
-            queue::push(sio2->out, 0xff);
-            queue::push(sio2->out, 0xff);
-            queue::push(sio2->out, 0xff);
-            queue::push(sio2->out, 0xff);
-            queue::push(sio2->out, 0xff);
-            queue::push(sio2->out, 0xff);
-            queue::push(sio2->out, 0xff);
-            queue::push(sio2->out, 0xff);
-            queue::push(sio2->out, 0xff);
-            queue::push(sio2->out, 0xff);
-        }
+        //       instead, also some games register the max pressure
+        //       value as a press even if the button's bit isn't set
+        if (ds->mode != 2)
+            return;
+
+        queue::push(sio2->out, is_pressed(ds, RIGHT) ? 0xff : 0);
+        queue::push(sio2->out, is_pressed(ds, LEFT) ? 0xff : 0);
+        queue::push(sio2->out, is_pressed(ds, UP) ? 0xff : 0);
+        queue::push(sio2->out, is_pressed(ds, DOWN) ? 0xff : 0);
+        queue::push(sio2->out, is_pressed(ds, TRIANGLE) ? 0xff : 0);
+        queue::push(sio2->out, is_pressed(ds, CIRCLE) ? 0xff : 0);
+        queue::push(sio2->out, is_pressed(ds, CROSS) ? 0xff : 0);
+        queue::push(sio2->out, is_pressed(ds, SQUARE) ? 0xff : 0);
+        queue::push(sio2->out, is_pressed(ds, L1) ? 0xff : 0);
+        queue::push(sio2->out, is_pressed(ds, R1) ? 0xff : 0);
+        queue::push(sio2->out, is_pressed(ds, L2) ? 0xff : 0);
+        queue::push(sio2->out, is_pressed(ds, R2) ? 0xff : 0);
     }
 }
+
 static inline void cmd_config_mode(sio2::Sio2* sio2, Ds* ds) {
     iris_debug(ds, "cmd_config_mode({:02x})", queue::at(sio2->in, 3));
 
@@ -152,6 +165,7 @@ static inline void cmd_config_mode(sio2::Sio2* sio2, Ds* ds) {
 
     ds->config_mode = queue::at(sio2->in, 3);
 }
+
 static inline void cmd_set_mode(sio2::Sio2* sio2, Ds* ds) {
     iris_debug(ds, "cmd_set_mode({:02x}, {:02x})", queue::at(sio2->in, 3), queue::at(sio2->in, 4));
 
@@ -174,6 +188,7 @@ static inline void cmd_set_mode(sio2::Sio2* sio2, Ds* ds) {
 
     ds->lock = lock == 3;
 }
+
 static inline void cmd_query_model(sio2::Sio2* sio2, Ds* ds) {
     iris_debug(ds, "cmd_query_model");
 
@@ -187,6 +202,7 @@ static inline void cmd_query_model(sio2::Sio2* sio2, Ds* ds) {
     queue::push(sio2->out, 0x01);
     queue::push(sio2->out, 0x00);
 }
+
 static inline void cmd_query_act(sio2::Sio2* sio2, Ds* ds) {
     iris_debug(ds, "cmd_query_act({:02x})", queue::at(sio2->in, 3));
 
@@ -214,6 +230,7 @@ static inline void cmd_query_act(sio2::Sio2* sio2, Ds* ds) {
         queue::push(sio2->out, 0x14);
     }
 }
+
 static inline void cmd_query_comb(sio2::Sio2* sio2, Ds* ds) {
     iris_debug(ds, "cmd_query_comb");
 
@@ -227,6 +244,7 @@ static inline void cmd_query_comb(sio2::Sio2* sio2, Ds* ds) {
     queue::push(sio2->out, 0x01);
     queue::push(sio2->out, 0x00);
 }
+
 static inline void cmd_query_mode(sio2::Sio2* sio2, Ds* ds) {
     iris_debug(ds, "cmd_query_mode");
 
@@ -242,6 +260,7 @@ static inline void cmd_query_mode(sio2::Sio2* sio2, Ds* ds) {
     queue::push(sio2->out, 0x00);
     queue::push(sio2->out, 0x00);
 }
+
 static inline void cmd_vibration_toggle(sio2::Sio2* sio2, Ds* ds) {
     iris_debug(ds, "cmd_vibration_toggle");
 
@@ -258,6 +277,7 @@ static inline void cmd_vibration_toggle(sio2::Sio2* sio2, Ds* ds) {
     ds->vibration[0] = queue::at(sio2->in, 3);
     ds->vibration[1] = queue::at(sio2->in, 4);
 }
+
 static inline void cmd_set_native_mode(sio2::Sio2* sio2, Ds* ds) {
     iris_debug(ds, "cmd_set_native_mode({:02x}, {:02x}, {:02x}, {:02x})", queue::at(sio2->in, 3),
         queue::at(sio2->in, 4),
