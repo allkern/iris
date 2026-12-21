@@ -49,6 +49,12 @@ namespace iris {
 
 struct Instance;
 
+enum : int {
+    TWEAK_AUTO,
+    TWEAK_ENABLED,
+    TWEAK_DISABLED
+};
+
 struct SystemSettings {
     int model = ps2::AUTO;
     int video_mode = gs::VIDEO_MODE_AUTO;
@@ -56,9 +62,10 @@ struct SystemSettings {
     bool autostart = true;
     bool skip_fmv = false;
     bool frame_pipelining = true;
-    bool emulate_mmu = false;
-    bool spu2_sync = false;
+    int emulate_mmu = TWEAK_AUTO;
+    int spu2_sync = TWEAK_AUTO;
     bool enable_patches = true;
+    bool enable_tweaks = true;
     bool apply_patches_on_insert = true;
 
     bool operator==(const SystemSettings&) const = default;

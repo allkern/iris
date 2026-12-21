@@ -53,6 +53,118 @@ static const Patch patch_db[] = {
     { "SLUS-20071", 0x002b06ec, 0x24060000 },
 };
 
+struct Tweak {
+    const char* serial;
+    int emulate_mmu;
+    int spu2_sync;
+};
+
+static const Tweak tweak_db[] = {
+    // Linux (for PlayStation 2) Release 1.0 (Disc 1) (USA/Europe/Japan), PS2 Linux Beta Release 1 (Japan)
+    // Requires MMU
+    { "PBPX-95507", TWEAK_ENABLED, TWEAK_AUTO },
+    { "PBPX-95509", TWEAK_ENABLED, TWEAK_AUTO },
+    { "SCPS-17501", TWEAK_ENABLED, TWEAK_AUTO },
+    { "PBPX-95501", TWEAK_ENABLED, TWEAK_AUTO },
+
+    // Bouken Jidai Katsugeki: Goemon (Japan)
+    // Requires MMU
+    { "SLPM-65014", TWEAK_ENABLED, TWEAK_AUTO },
+    { "SLPM-65066", TWEAK_ENABLED, TWEAK_AUTO },
+    { "SLPM-65617", TWEAK_ENABLED, TWEAK_AUTO },
+
+    // Ridge Racer V (USA/Europe/Japan)
+    // Sync SPU2 required for some audio tracks
+    { "SLUS-20002", TWEAK_AUTO, TWEAK_ENABLED },
+    { "SCES-50000", TWEAK_AUTO, TWEAK_ENABLED },
+    { "SLPS-20001", TWEAK_AUTO, TWEAK_ENABLED },
+    { "SLPM-60109", TWEAK_AUTO, TWEAK_ENABLED },
+    { "SLPS-71502", TWEAK_AUTO, TWEAK_ENABLED },
+
+    // Ace Combat 04: Shattered Skies (USA/Japan), Ace Combat: Distant Thunder (Europe)
+    // Sync SPU2 required for the intro and menu music
+    { "SLUS-20152", TWEAK_AUTO, TWEAK_ENABLED },
+    { "SCES-50410", TWEAK_AUTO, TWEAK_ENABLED },
+    { "SLPS-25052", TWEAK_AUTO, TWEAK_ENABLED },
+    { "SLPM-60149", TWEAK_AUTO, TWEAK_ENABLED },
+    { "SLPS-73205", TWEAK_AUTO, TWEAK_ENABLED },
+    { "SLPS-73410", TWEAK_AUTO, TWEAK_ENABLED },
+
+    // Gran Turismo 4 (USA/Europe/Japan/Asia/Korea/China)
+    // Sync SPU2 required for the intro FMV (verified on the USA version)
+    // { "SCUS-97328", TWEAK_AUTO, TWEAK_ENABLED },
+    // { "SCUS-97436", TWEAK_AUTO, TWEAK_ENABLED },
+    // { "SCUS-97563", TWEAK_AUTO, TWEAK_ENABLED },
+    // { "SCUS-90682", TWEAK_AUTO, TWEAK_ENABLED },
+    // { "SCES-51719", TWEAK_AUTO, TWEAK_ENABLED },
+    // { "SCPS-17001", TWEAK_AUTO, TWEAK_ENABLED },
+    // { "SCPS-19252", TWEAK_AUTO, TWEAK_ENABLED },
+    // { "PBPX-95601", TWEAK_AUTO, TWEAK_ENABLED },
+    // { "SCAJ-30006", TWEAK_AUTO, TWEAK_ENABLED },
+    // { "SCAJ-30007", TWEAK_AUTO, TWEAK_ENABLED },
+    // { "SCAJ-30008", TWEAK_AUTO, TWEAK_ENABLED },
+    // { "SCKA-30001", TWEAK_AUTO, TWEAK_ENABLED },
+    // { "SCCS-60002", TWEAK_AUTO, TWEAK_ENABLED },
+
+    // FlatOut 2 (USA/Europe/Korea), FlatOut 2 GTR (Japan)
+    // Sync SPU2 required for the intro FMVs
+    { "SLUS-21251", TWEAK_AUTO, TWEAK_ENABLED },
+    { "SLES-54002", TWEAK_AUTO, TWEAK_ENABLED },
+    { "SLES-54003", TWEAK_AUTO, TWEAK_ENABLED },
+    { "SLKA-25401", TWEAK_AUTO, TWEAK_ENABLED },
+    { "SLPM-66591", TWEAK_AUTO, TWEAK_ENABLED },
+};
+
+static bool resolve(int setting, int game, bool enable_tweaks, bool fallback) {
+    if (setting != TWEAK_AUTO) {
+        return setting == TWEAK_ENABLED;
+    }
+
+    if (enable_tweaks && game != TWEAK_AUTO) {
+        return game == TWEAK_ENABLED;
+    }
+
+    return fallback;
+}
+
+bool resolve_mmu(Instance* iris, const SystemSettings& settings) {
+    return resolve(settings.emulate_mmu, iris->tweaks.emulate_mmu, settings.enable_tweaks, false);
+}
+
+bool resolve_spu2_sync(Instance* iris, const SystemSettings& settings) {
+    return resolve(settings.spu2_sync, iris->tweaks.spu2_sync, settings.enable_tweaks, false);
+}
+
+void sync_tweaks(Instance* iris) {
+    ee::set_mmu(iris->ps2->ee, resolve_mmu(iris, iris->settings.system));
+    spu2::set_sync(iris->ps2->spu2, resolve_spu2_sync(iris, iris->settings.system));
+}
+
+static void apply_tweaks(Instance* iris, const std::string& serial) {
+    for (const Tweak& tweak : tweak_db) {
+        if (serial != tweak.serial) {
+            continue;
+        }
+
+        iris->tweaks.emulate_mmu = tweak.emulate_mmu;
+        iris->tweaks.spu2_sync = tweak.spu2_sync;
+
+        break;
+    }
+
+    sync_tweaks(iris);
+
+    bool found = iris->tweaks.emulate_mmu != TWEAK_AUTO || iris->tweaks.spu2_sync != TWEAK_AUTO;
+
+    if (!found || !iris->settings.system.enable_tweaks) {
+        return;
+    }
+
+    iris_info(&iris->log.emu, "Using game-specific settings for {}", serial.c_str());
+
+    push_info(iris, "Using game-specific settings for " + serial);
+}
+
 std::string get_serial(const char* boot_path) {
     std::string name = boot_path;
 
@@ -83,16 +195,26 @@ std::string get_serial(const char* boot_path) {
 
 void clear(Instance* iris) {
     ee::bus::clear_patches(iris->ps2->ee_bus);
+
+    iris->tweaks = Tweaks();
+
+    sync_tweaks(iris);
 }
 
 void apply(Instance* iris, const char* boot_path) {
     clear(iris);
 
-    if (!iris->settings.system.enable_patches || !boot_path) {
+    if (!boot_path) {
         return;
     }
 
     std::string serial = get_serial(boot_path);
+
+    apply_tweaks(iris, serial);
+
+    if (!iris->settings.system.enable_patches) {
+        return;
+    }
 
     int count = 0;
 

@@ -569,6 +569,32 @@ static void mg_key_input(Instance* iris, const char* label, const char* id, std:
     PopID();
 }
 
+static void show_tweak_combo(const char* id, int* value, bool resolved) {
+    using namespace ImGui;
+
+    static const char* names[] = {
+        "Auto",
+        "Enabled",
+        "Disabled"
+    };
+
+    std::string preview = names[*value];
+
+    if (*value == TWEAK_AUTO) {
+        preview += resolved ? " (Enabled)" : " (Disabled)";
+    }
+
+    if (BeginCombo(id, preview.c_str())) {
+        for (int i = 0; i < IM_ARRAYSIZE(names); i++) {
+            if (imgui::Selectable(names[i], i == *value)) {
+                *value = i;
+            }
+        }
+
+        EndCombo();
+    }
+}
+
 static void show_system_settings(Instance* iris, Settings& draft) {
     using namespace ImGui;
 
@@ -862,23 +888,39 @@ static void show_system_settings(Instance* iris, Settings& draft) {
     SetItemTooltip("Runs the game's boot program straight off the dongle instead of booting it through the board BIOS");
     Checkbox("Pipeline frames", &draft.system.frame_pipelining);
 
-    Checkbox("Emulate EE MMU", &draft.system.emulate_mmu);
+    PopStyleVar();
 
-    SetItemTooltip("Required for Linux and PSBBN!");
+    imgui::section(iris, "Compatibility");
 
-    Checkbox("Synchronous SPU2", &draft.system.spu2_sync);
+    Text("Emulate EE MMU");
+
+    SetNextItemWidth(300);
+
+    show_tweak_combo("##mmu", &draft.system.emulate_mmu, patches::resolve_mmu(iris, draft.system));
+
+    SetItemTooltip("Translates virtual to physical addresses and raises exceptions on invalid accesses");
+
+    Text("\nSynchronous SPU2");
+
+    SetNextItemWidth(300);
+
+    show_tweak_combo("##spu2sync", &draft.system.spu2_sync, patches::resolve_spu2_sync(iris, draft.system));
 
     SetItemTooltip("Mixes SPU2 voices on the emulation thread");
 
     imgui::section(iris, "Patches");
 
+    PushStyleVarY(ImGuiStyleVar_FramePadding, 2.0F);
+
     Checkbox("Enable patches", &draft.system.enable_patches);
-    SetItemTooltip("Applies built-in fixes for games that need them to run. Takes effect the next time a game boots");
+    SetItemTooltip("Some games require patches in order to run (e.g. Dead or Alive 2)");
 
-    BeginDisabled(!draft.system.enable_patches);
+    Checkbox("Use game-specific tweaks", &draft.system.enable_tweaks);
+    SetItemTooltip("Applies specific settings for games that need them to run");
 
-    Checkbox("Apply patches when inserting discs", &draft.system.apply_patches_on_insert);
-    SetItemTooltip("Switches to the patches for a disc as soon as it is inserted, instead of waiting for the next reset");
+    BeginDisabled(!draft.system.enable_patches && !draft.system.enable_tweaks);
+
+    Checkbox("Apply patches and game settings when inserting discs", &draft.system.apply_patches_on_insert);
 
     PopStyleVar();
 
@@ -2302,6 +2344,7 @@ static void for_each_draft_field(Settings& live, Settings& base, Settings& draft
     f(live.system.spu2_sync, base.system.spu2_sync, draft.system.spu2_sync);
     f(live.system.enable_patches, base.system.enable_patches, draft.system.enable_patches);
     f(live.system.apply_patches_on_insert, base.system.apply_patches_on_insert, draft.system.apply_patches_on_insert);
+    f(live.system.enable_tweaks, base.system.enable_tweaks, draft.system.enable_tweaks);
 
     f(live.network.mac_address, base.network.mac_address, draft.network.mac_address);
     f(live.network.slirp, base.network.slirp, draft.network.slirp);
@@ -2429,12 +2472,12 @@ static void apply_changes(Instance* iris, const Settings& previous) {
         ps2::set_timescale(iris->ps2, current.system.timescale);
     }
 
-    if (current.system.emulate_mmu != previous.system.emulate_mmu) {
-        ee::set_mmu(iris->ps2->ee, current.system.emulate_mmu);
-    }
+    bool tweaks_changed = current.system.emulate_mmu != previous.system.emulate_mmu ||
+                          current.system.spu2_sync != previous.system.spu2_sync ||
+                          current.system.enable_tweaks != previous.system.enable_tweaks;
 
-    if (current.system.spu2_sync != previous.system.spu2_sync) {
-        spu2::set_sync(iris->ps2->spu2, current.system.spu2_sync);
+    if (tweaks_changed) {
+        patches::sync_tweaks(iris);
     }
 
     if (current.network.mac_address != previous.network.mac_address) {

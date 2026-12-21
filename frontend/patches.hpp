@@ -32,10 +32,19 @@
 namespace iris {
 
 struct Instance;
+struct SystemSettings;
 
 namespace patches {
 
+struct Tweaks {
+    int emulate_mmu = 0;
+    int spu2_sync = 0;
+};
+
 std::string get_serial(const char* boot_path);
+bool resolve_mmu(Instance* iris, const SystemSettings& settings);
+bool resolve_spu2_sync(Instance* iris, const SystemSettings& settings);
+void sync_tweaks(Instance* iris);
 void apply(Instance* iris, const char* boot_path);
 void reapply(Instance* iris);
 void insert(Instance* iris);

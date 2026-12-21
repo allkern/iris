@@ -146,11 +146,13 @@ struct Instance {
         VkDescriptorSet shader_descriptor_set = VK_NULL_HANDLE;
         std::vector <VkDescriptorSet> shader_descriptor_sets = {};
         VkShaderModule default_vert_shader = VK_NULL_HANDLE;
+    
         struct {
             VkImage image = VK_NULL_HANDLE;
             VkDeviceMemory memory = VK_NULL_HANDLE;
             VkImageView view = VK_NULL_HANDLE;
         } shader_framebuffers[2];
+    
         std::vector <std::array <VkFramebuffer, 2>> shader_pass_framebuffers = {};
 
         struct {
@@ -396,7 +398,6 @@ struct Instance {
     float fsr_sharpness = 0.25f;
     int window_mode = 0;
 
-
     int p2io_input_type = 4;
     std::deque <Recent> recents;
     bool dump_to_file = true;
@@ -415,6 +416,7 @@ struct Instance {
     uint32_t present_polls = 0;
     std::string loaded = "";
     std::string arcade_id = "";
+    patches::Tweaks tweaks;
 
     std::atomic <bool> load_ready = false;
     int load_result = 0;
@@ -440,8 +442,6 @@ struct Instance {
     float avg_fps;
     float avg_frames;
     int screenshot_counter = 0;
-
-
 };
 
 Instance* create();

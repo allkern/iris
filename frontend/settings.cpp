@@ -46,6 +46,20 @@
 
 namespace iris::settings {
 
+static int read_tweak(toml::node_view <toml::node> node) {
+    if (std::optional <bool> flag = node.value_exact <bool>()) {
+        return *flag ? TWEAK_ENABLED : TWEAK_AUTO;
+    }
+
+    int value = node.value_or((int)TWEAK_AUTO);
+
+    if (value < TWEAK_AUTO || value > TWEAK_DISABLED) {
+        return TWEAK_AUTO;
+    }
+
+    return value;
+}
+
 bool parse_mappings_file(Instance* iris) {
     std::ifstream mappings_file(iris->paths.mappings_path);
 
@@ -277,6 +291,7 @@ bool parse_toml_settings(Instance* iris, bool reset) {
     iris->settings.arcade.dongle_boot = system["arcade_dongle_boot"].value_or(true);
     iris->settings.system.enable_patches = system["enable_patches"].value_or(true);
     iris->settings.system.apply_patches_on_insert = system["apply_patches_on_insert"].value_or(true);
+    iris->settings.system.enable_tweaks = system["enable_tweaks"].value_or(true);
     iris->settings.arcade.rgb_level = system["system_2x6_rgb_level"].value_or(false);
 
     // Soulcalibur II renders at half-res if this is set to false
@@ -284,8 +299,8 @@ bool parse_toml_settings(Instance* iris, bool reset) {
     iris->settings.arcade.video_sync = system["system_2x6_video_sync"].value_or(false);
     iris->settings.magicgate.enabled = system["enable_magicgate"].value_or(true);
     iris->settings.modchip.enabled = system["enable_modchip"].value_or(false);
-    iris->settings.system.emulate_mmu = system["emulate_mmu"].value_or(false);
-    iris->settings.system.spu2_sync = system["spu2_sync"].value_or(false);
+    iris->settings.system.emulate_mmu = read_tweak(system["emulate_mmu"]);
+    iris->settings.system.spu2_sync = read_tweak(system["spu2_sync"]);
     iris->p2io_input_type = system["p2io_input_type"].value_or(kp2::p2io::INPUT_THRILL_DRIVE);
     iris->settings.system.video_mode = system["video_mode"].value_or((int)gs::VIDEO_MODE_AUTO);
 
@@ -638,8 +653,7 @@ bool init(Instance* iris) {
     apply_device_maps(iris);
 
     ee::set_fmv_skip(iris->ps2->ee, iris->settings.system.skip_fmv);
-    ee::set_mmu(iris->ps2->ee, iris->settings.system.emulate_mmu);
-    spu2::set_sync(iris->ps2->spu2, iris->settings.system.spu2_sync);
+    patches::sync_tweaks(iris);
 
     speed::load_flash(iris->ps2->speed, iris->settings.paths.flash_path.c_str());
     speed::load_hdd(iris->ps2->speed, iris->settings.paths.hdd_path.c_str());
@@ -705,6 +719,7 @@ void save(Instance* iris) {
             { "arcade_dongle_boot", iris->settings.arcade.dongle_boot },
             { "enable_patches", iris->settings.system.enable_patches },
             { "apply_patches_on_insert", iris->settings.system.apply_patches_on_insert },
+            { "enable_tweaks", iris->settings.system.enable_tweaks },
             { "system_2x6_rgb_level", iris->settings.arcade.rgb_level },
             { "system_2x6_monitor_frequency", iris->settings.arcade.monitor_frequency },
             { "system_2x6_video_sync", iris->settings.arcade.video_sync },
