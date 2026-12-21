@@ -33,7 +33,7 @@ namespace iris::net {
 
 #ifndef _WIN32
 static constexpr unsigned char g_cacert_data[] = {
-#embed "../res/cacert.pem"
+#embed "../cacert.pem"
 };
 #endif
 

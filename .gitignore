@@ -26,5 +26,4 @@ iris.res
 *.irx
 *.gs
 *.o
-*.pem
 .DS_Store
