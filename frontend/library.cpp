@@ -177,6 +177,7 @@ struct State {
 
     std::vector <std::string> scanned_dirs;
     bool scanned_recursive = true;
+    bool scanned_hide_tracks = true;
     bool downloads = true;
 
     int covers_total = 0;
@@ -801,6 +802,7 @@ struct Scanner {
     std::vector <std::pair <std::string, Record>> batch;
     std::chrono::steady_clock::time_point last_flush = std::chrono::steady_clock::now();
     size_t found = 0;
+    bool hide_tracks = true;
 };
 
 static void flush(Scanner* scanner, bool done, std::vector <std::string> unavailable = {}) {
@@ -854,7 +856,7 @@ static bool reuse(Scanner* scanner, const std::string& path, uint64_t size, int6
 static bool is_disc_extension(const std::string& ext) {
     return ext == ".iso" || ext == ".bin" || ext == ".cue" ||
            ext == ".chd" || ext == ".cso" || ext == ".zso" ||
-           ext == ".mds";
+           ext == ".mds" || ext == ".mdf";
 }
 
 static Record probe_disc(const fs::path& path) {
@@ -932,6 +934,63 @@ static bool is_arcade_directory_candidate(const std::vector <fs::path>& files) {
     return true;
 }
 
+static void collect_cue_files(const fs::path& cue, std::unordered_set <std::string>* out) {
+    std::error_code ec;
+
+    uintmax_t size = fs::file_size(cue, ec);
+
+    if (ec || size > 0x100000) return;
+
+    std::string text;
+
+    if (!read_file(cue, &text)) return;
+
+    const char* blank = " \t\r";
+
+    std::istringstream stream(text);
+    std::string line;
+
+    while (std::getline(stream, line)) {
+        size_t end = line.find_last_not_of(blank);
+
+        if (end == std::string::npos) {
+            continue;
+        }
+
+        line.resize(end + 1);
+
+        size_t i = line.find_first_not_of(blank);
+
+        if (i + 4 >= line.size() || lowercase(line.substr(i, 4)) != "file" || !isspace((unsigned char)line[i + 4])) {
+            continue;
+        }
+
+        i = line.find_first_not_of(blank, i + 4);
+
+        std::string name;
+
+        if (line[i] == '"') {
+            size_t close = line.find('"', i + 1);
+
+            if (close == std::string::npos) {
+                continue;
+            }
+
+            name = line.substr(i + 1, close - i - 1);
+        } else {
+            size_t space = line.find_last_of(blank);
+
+            name = space > i ? line.substr(i, line.find_last_not_of(blank, space) - i + 1) : line.substr(i);
+        }
+
+        if (name.empty()) {
+            continue;
+        }
+
+        out->insert(lowercase(normalize_path((cue.parent_path() / name).string())));
+    }
+}
+
 static void walk(Scanner* scanner, const fs::path& dir, bool recursive) {
     std::vector <fs::path> files;
     std::vector <fs::path> subdirs;
@@ -975,11 +1034,21 @@ static void walk(Scanner* scanner, const fs::path& dir, bool recursive) {
     }
 
     std::unordered_set <std::string> cue_stems;
+    std::unordered_set <std::string> mds_stems;
+    std::unordered_set <std::string> track_files;
     std::unordered_set <std::string> skip_dirs;
 
-    for (const fs::path& file : files) {
-        if (lowercase(file.extension().string()) == ".cue") {
-            cue_stems.insert(lowercase(file.stem().string()));
+    if (scanner->hide_tracks) {
+        for (const fs::path& file : files) {
+            std::string ext = lowercase(file.extension().string());
+
+            if (ext == ".cue") {
+                cue_stems.insert(lowercase(file.stem().string()));
+
+                collect_cue_files(file, &track_files);
+            } else if (ext == ".mds") {
+                mds_stems.insert(lowercase(file.stem().string()));
+            }
         }
     }
 
@@ -997,11 +1066,16 @@ static void walk(Scanner* scanner, const fs::path& dir, bool recursive) {
             continue;
         }
 
-        if (ext == ".bin" && cue_stems.contains(lowercase(file.stem().string()))) {
+        std::string key = normalize_path(file.string());
+        std::string stem = lowercase(file.stem().string());
+
+        if (ext == ".bin" && (cue_stems.contains(stem) || track_files.contains(lowercase(key)))) {
             continue;
         }
 
-        std::string key = normalize_path(file.string());
+        if (ext == ".mdf" && mds_stems.contains(stem)) {
+            continue;
+        }
 
         std::error_code size_ec;
 
@@ -1040,8 +1114,10 @@ static void walk(Scanner* scanner, const fs::path& dir, bool recursive) {
     }
 }
 
-static void scan_main(State* s, uint32_t id, std::vector <std::string> dirs, bool recursive, std::unordered_map <std::string, Record> known) {
+static void scan_main(State* s, uint32_t id, std::vector <std::string> dirs, bool recursive, bool hide_tracks, std::unordered_map <std::string, Record> known) {
     Scanner scanner = { s, id, std::move(known) };
+
+    scanner.hide_tracks = hide_tracks;
 
     auto start = std::chrono::steady_clock::now();
 
@@ -1098,6 +1174,7 @@ static void start_scan(State* s) {
 
     s->scanned_dirs = iris->library.dirs;
     s->scanned_recursive = iris->settings.library.recursive;
+    s->scanned_hide_tracks = iris->settings.library.hide_track_files;
     s->scan_id++;
     s->scanning = true;
 
@@ -1107,7 +1184,7 @@ static void start_scan(State* s) {
         s->scan_inbox.clear();
     }
 
-    s->scanner = std::thread(scan_main, s, s->scan_id, s->scanned_dirs, s->scanned_recursive, s->records);
+    s->scanner = std::thread(scan_main, s, s->scan_id, s->scanned_dirs, s->scanned_recursive, s->scanned_hide_tracks, s->records);
 }
 
 static void load_cache(State* s) {
@@ -1526,6 +1603,7 @@ bool init(Instance* iris) {
     s->downloads = iris->settings.library.download_covers;
     s->scanned_dirs = iris->library.dirs;
     s->scanned_recursive = iris->settings.library.recursive;
+    s->scanned_hide_tracks = iris->settings.library.hide_track_files;
 
     iris->library.state = s;
 
@@ -1598,7 +1676,7 @@ void update(Instance* iris) {
 
     s->frame++;
 
-    if (s->scanned_dirs != iris->library.dirs || s->scanned_recursive != iris->settings.library.recursive) {
+    if (s->scanned_dirs != iris->library.dirs || s->scanned_recursive != iris->settings.library.recursive || s->scanned_hide_tracks != iris->settings.library.hide_track_files) {
         start_scan(s);
     }
 

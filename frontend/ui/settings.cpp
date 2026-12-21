@@ -2360,6 +2360,7 @@ static void for_each_draft_field(Settings& live, Settings& base, Settings& draft
     f(live.library.recursive, base.library.recursive, draft.library.recursive);
     f(live.library.show_on_startup, base.library.show_on_startup, draft.library.show_on_startup);
     f(live.library.download_covers, base.library.download_covers, draft.library.download_covers);
+    f(live.library.hide_track_files, base.library.hide_track_files, draft.library.hide_track_files);
 
     f(live.updates.check_on_startup, base.updates.check_on_startup, draft.updates.check_on_startup);
 
@@ -3254,6 +3255,7 @@ static void show_library_settings(Instance* iris, Settings& draft) {
     Checkbox("Scan subfolders", &draft.library.recursive);
     Checkbox("Show library on startup", &draft.library.show_on_startup);
     Checkbox("Download covers and game titles", &draft.library.download_covers);
+    Checkbox("Hide paired track/data files (BIN/MDF)", &draft.library.hide_track_files);
     PopStyleVar();
 
     Spacing();

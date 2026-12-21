@@ -200,6 +200,7 @@ struct LibrarySettings {
     bool recursive = true;
     bool show_on_startup = true;
     bool download_covers = true;
+    bool hide_track_files = true;
 
     bool operator==(const LibrarySettings&) const = default;
 };

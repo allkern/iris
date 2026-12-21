@@ -140,6 +140,7 @@ bool parse_toml_settings(Instance* iris, bool reset) {
     iris->settings.library.recursive = library["recursive"].value_or(true);
     iris->settings.library.show_on_startup = library["show_on_startup"].value_or(true);
     iris->settings.library.download_covers = library["download_covers"].value_or(true);
+    iris->settings.library.hide_track_files = library["hide_track_files"].value_or(true);
     iris->library.view = library["view"].value_or((int)library::VIEW_LIST);
     iris->library.grid_size = library["grid_size"].value_or(180.0f);
     iris->library.sort = library["sort"].value_or((int)library::SORT_TITLE);
@@ -865,6 +866,7 @@ void save(Instance* iris) {
             { "recursive", iris->settings.library.recursive },
             { "show_on_startup", iris->settings.library.show_on_startup },
             { "download_covers", iris->settings.library.download_covers },
+            { "hide_track_files", iris->settings.library.hide_track_files },
             { "view", iris->library.view },
             { "grid_size", iris->library.grid_size },
             { "sort", iris->library.sort },
