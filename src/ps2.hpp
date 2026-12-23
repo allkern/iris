@@ -78,6 +78,7 @@
 #include "s2x6/acuart.hpp"
 #include "wega/pif3.hpp"
 #include "wega/deci2host.hpp"
+#include "koala/board.hpp"
 #include "shared/memfs.hpp"
 
 // SIO2 devices (controllers, memory cards, etc.)
@@ -163,9 +164,11 @@ struct Ps2 {
     s2x6::accore::Accore* s2x6_accore;
     s2x6::acuart::Acuart* s2x6_acuart;
 
+    // Misc.
     wega::pif3::Pif3* wega_pif3;
     wega::deci2host::Deci2Host* wega_host;
     memfs::Fs* wega_fs;
+    koala::board::Board* koala;
 
     scheduler::Scheduler* sched;
 

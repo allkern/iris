@@ -85,7 +85,7 @@ Bios* create(logger::Logger* logger) {
     return bios;
 }
 
-bool load(Bios* bios, const char* path) {
+bool load(Bios* bios, const char* path, bool require_romdir) {
     if (!path)
         return false;
 
@@ -99,7 +99,8 @@ bool load(Bios* bios, const char* path) {
 
     size_t size = get_file_size(file);
 
-    if (!check_romdir(file, size)) {
+    // koala.station's bios won't have a romdir for obvious reasons
+    if (require_romdir && !check_romdir(file, size)) {
         iris_error(bios, "'{}' is not a PlayStation 2 ROM, it has no ROMDIR", path);
 
         fclose(file);

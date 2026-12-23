@@ -63,7 +63,8 @@ enum SystemType {
     NAMCO_SYSTEM_246,
     NAMCO_SYSTEM_256,
     NAMCO_SYSTEM_SUPER_256,
-    WEGA_HVX
+    WEGA_HVX,
+    KOALA_STATION
 };
 
 Ps2* create(logger::Logger* logger);

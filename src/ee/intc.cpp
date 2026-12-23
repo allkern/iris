@@ -37,6 +37,11 @@ static inline void intc_check_irq(Intc* intc) {
     ee::set_int0(intc->hw.ee, intc->stat & intc->mask);
 }
 
+static void clear_stat(Intc* intc, uint64_t data) {
+    intc->stat &= ~data;
+    intc->stat |= intc->level;
+}
+
 Intc* create(logger::Logger* logger, scheduler::Scheduler* sched) {
     Intc* intc = new Intc();
 
@@ -85,7 +90,7 @@ void write8(Intc* intc, uint32_t addr, uint64_t data) {
     iris_fatal_error(intc, "write8 {:04x}", data);
 
     switch (addr) {
-        case 0x1000f000: intc->stat &= ~data; break;
+        case 0x1000f000: clear_stat(intc, data); break;
         case 0x1000f010: intc->mask ^= data; break;
 
         default: iris_fatal_error(intc, "Unhandled INTC write {:08x} {:08x}", addr, data);
@@ -98,7 +103,7 @@ void write16(Intc* intc, uint32_t addr, uint64_t data) {
     iris_fatal_error(intc, "write16 {:04x}", data);
 
     switch (addr) {
-        case 0x1000f000: intc->stat &= ~data; break;
+        case 0x1000f000: clear_stat(intc, data); break;
         case 0x1000f010: intc->mask ^= data; break;
 
         default: iris_fatal_error(intc, "Unhandled INTC write {:08x} {:08x}", addr, data);
@@ -115,7 +120,7 @@ void intc_check_irq_event(void* udata, int overshoot) {
 
 void write32(Intc* intc, uint32_t addr, uint64_t data) {
     switch (addr) {
-        case 0x1000f000: intc->stat &= ~data; break;
+        case 0x1000f000: clear_stat(intc, data); break;
         case 0x1000f010: intc->mask ^= data; break;
 
         default: iris_fatal_error(intc, "Unhandled INTC write {:08x} {:08x}", addr, data);
@@ -138,11 +143,26 @@ void write64(Intc* intc, uint32_t addr, uint64_t data) {
     iris_fatal_error(intc, "write64 {:016x}", data);
 
     switch (addr) {
-        case 0x1000f000: intc->stat &= ~data; break;
+        case 0x1000f000: clear_stat(intc, data); break;
         case 0x1000f010: intc->mask ^= data; break;
 
         default: iris_fatal_error(intc, "Unhandled INTC write {:08x} {:08x}", addr, data);
     }
+
+    intc_check_irq(intc);
+}
+
+void set_level(Intc* intc, int dev, bool level) {
+    const uint32_t bit = 1u << dev;
+
+    if (level) {
+        intc->level |= bit;
+        intc->stat |= bit;
+    } else {
+        intc->level &= ~bit;
+    }
+
+    ee::reset_intc_reads(intc->hw.ee);
 
     intc_check_irq(intc);
 }

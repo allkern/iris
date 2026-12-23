@@ -116,6 +116,7 @@ static const EnumValue system_values[] = {
     { "system256", ps2::NAMCO_SYSTEM_256 },
     { "super256", ps2::NAMCO_SYSTEM_SUPER_256 },
     { "hvx", ps2::WEGA_HVX },
+    { "koala", ps2::KOALA_STATION },
     { nullptr, 0 }
 };
 
@@ -899,6 +900,12 @@ void boot(Instance* iris) {
     }
 
     if (disc.empty() && executable.empty() && boot_path.empty()) {
+        const bool is_koala = iris->ps2->detected_system == ps2::KOALA_STATION;
+
+        if (is_koala) {
+            iris->debug.pause = !iris->settings.system.autostart;
+        }
+
         return;
     }
 

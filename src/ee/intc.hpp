@@ -61,6 +61,7 @@ struct Intc {
 
     uint32_t stat;
     uint32_t mask;
+    uint32_t level;
 
     logger::Logger* logger = nullptr;
     size_t logger_id = 0;
@@ -76,5 +77,6 @@ void write16(Intc* intc, uint32_t addr, uint64_t data);
 void write32(Intc* intc, uint32_t addr, uint64_t data);
 void write64(Intc* intc, uint32_t addr, uint64_t data);
 void irq(Intc* intc, int dev);
+void set_level(Intc* intc, int dev, bool level);
 
 }

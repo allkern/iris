@@ -279,6 +279,9 @@ void set_boot_args(Ps2* ps2, const char* const* args, int count) {
 }
 
 void boot_file(Ps2* ps2, const char* path) {
+    if (ps2->koala)
+        return;
+
     reset(ps2);
 
     uint64_t cycles_left = 1500000000;
@@ -354,7 +357,9 @@ static void apply_modchip(Ps2* ps2) {
 }
 
 int load_bios(Ps2* ps2, const char* path) {
-    if (!bios::load(ps2->bios, path))
+    const bool require_romdir = ps2->system != KOALA_STATION;
+
+    if (!bios::load(ps2->bios, path, require_romdir))
         return 0;
 
     apply_modchip(ps2);
@@ -454,6 +459,10 @@ void reset(Ps2* ps2) {
     if (ps2->wega_pif3) wega::pif3::reset(ps2->wega_pif3);
     if (ps2->wega_host) wega::deci2host::reset(ps2->wega_host);
 
+    if (ps2->koala) {
+        koala::board::reset(ps2->koala);
+    }
+
     // Restore mode
     iop::dma::set_dev9_mode(ps2->iop_dma, iop_dev9_mode);
 
@@ -477,13 +486,25 @@ void cycle(Ps2* ps2) {
 
     ipu::run(ps2->ipu);
 
+    if (ps2->koala && koala::board::take_ee_start(ps2->koala)) {
+        ee::reset(ps2->ee);
+    }
+
+    const bool ee_held = ps2->koala && koala::board::is_ee_held(ps2->koala);
     const int64_t ee_start = ps2->ee_cycles;
 
-    while (ps2->ee_cycles < max_block_cycles) {
-        ps2->ee_cycles += ee::run_block(ps2->ee, (int)(max_block_cycles - ps2->ee_cycles));
+    if (ee_held) {
+        if (ps2->ee_cycles < max_block_cycles) {
+            ps2->ee_cycles = (int)max_block_cycles;
+        }
+    } else {
+        while (ps2->ee_cycles < max_block_cycles) {
+            ps2->ee_cycles += ee::run_block(ps2->ee, (int)(max_block_cycles - ps2->ee_cycles));
 
-        if (ee::breakpoint_hit(ps2->ee))
-            break;
+            if (ee::breakpoint_hit(ps2->ee)) {
+                break;
+            }
+        }
     }
 
     const int64_t ee_ran = ps2->ee_cycles - ee_start;
@@ -517,10 +538,25 @@ void cycle(Ps2* ps2) {
     }
 }
 
+static bool koala_ee_held(Ps2* ps2) {
+    if (!ps2->koala) {
+        return false;
+    }
+
+    if (koala::board::take_ee_start(ps2->koala)) {
+        ee::reset(ps2->ee);
+    }
+
+    return koala::board::is_ee_held(ps2->koala);
+}
+
 void step_ee(Ps2* ps2) {
     enter_emulation_thread();
 
-    ee::step(ps2->ee);
+    if (!koala_ee_held(ps2)) {
+        ee::step(ps2->ee);
+    }
+
     scheduler::tick(ps2->sched, 1);
     ee::timers::tick(ps2->ee_timers);
 
@@ -539,9 +575,14 @@ void step_ee(Ps2* ps2) {
 void step_iop(Ps2* ps2) {
     enter_emulation_thread();
 
+    const bool ee_held = koala_ee_held(ps2);
+
     for (int i = 0; i < 8; i++) {
         ee::timers::tick(ps2->ee_timers);
-        ee::step(ps2->ee);
+
+        if (!ee_held) {
+            ee::step(ps2->ee);
+        }
     }
 
     scheduler::tick(ps2->sched, 8);
@@ -556,6 +597,12 @@ void set_timescale(Ps2* ps2, int timescale) {
 }
 
 void destroy(Ps2* ps2) {
+    if (ps2->koala) {
+        koala::board::destroy(ps2->koala);
+
+        ps2->koala = NULL;
+    }
+
     cdvd::destroy(ps2->cdvd);
     rainbow::destroy(ps2->rainbow);
     scheduler::destroy(ps2->sched);
@@ -662,6 +709,12 @@ void set_system(Ps2* ps2, int system) {
     if (ps2->wega_host) { wega::deci2host::destroy(ps2->wega_host); ps2->wega_host = NULL; }
     if (ps2->wega_pif3) { wega::pif3::destroy(ps2->wega_pif3); ps2->wega_pif3 = NULL; }
 
+    if (ps2->koala) {
+        koala::board::destroy(ps2->koala);
+
+        ps2->koala = NULL;
+    }
+
     iop::dma::set_pif3(ps2->iop_dma, NULL);
 
     ps2->iop_bus->s14x_nand = NULL;
@@ -676,6 +729,8 @@ void set_system(Ps2* ps2, int system) {
     ps2->iop_bus->s2x6_acuart = NULL;
     ps2->iop_bus->wega_pif3 = NULL;
     ps2->ee_bus->wega_pif3 = NULL;
+    ps2->iop_bus->koala = NULL;
+    ps2->ee_bus->koala = NULL;
 
     switch (system) {
         case AUTO: {
@@ -832,6 +887,17 @@ void set_system(Ps2* ps2, int system) {
             iop::dma::set_dev9_mode(ps2->iop_dma, iop::dma::DEV9_MODE_PIF3);
         } break;
 
+        case KOALA_STATION: {
+            ee_ram_size = ram::Size::_256MB;
+            iop_ram_size = ram::Size::_2MB;
+            mechacon_model = cdvd::MECHACON_DRAGON;
+
+            ps2->koala = koala::board::create(ps2->logger, ps2->sched, ps2->ee_intc, ps2->ee_bus, ps2->iop, ps2->iop_bus);
+
+            ps2->ee_bus->koala = ps2->koala;
+            ps2->iop_bus->koala = ps2->koala;
+        } break;
+
         default: {
             iris_error(ps2, "Unknown system {}", system);
 
@@ -854,6 +920,10 @@ void set_system(Ps2* ps2, int system) {
 
     if (ps2->wega_host) {
         wega::deci2host::set_ee_ram(ps2->wega_host, ps2->ee_ram);
+    }
+
+    if (ps2->koala) {
+        koala::board::set_ee_ram(ps2->koala, ps2->ee_ram);
     }
 
     iris_info(ps2, "System {}: {} MB EE RAM, {} MB IOP RAM",

@@ -31,8 +31,15 @@
 #include "bus.hpp"
 #include "iop/cdvd.hpp"
 #include "bus_decl.hpp"
+#include "koala/board.hpp"
 
 namespace iris::iop::bus {
+
+static inline bool is_koala_mmio(Bus* bus, uint32_t addr) {
+    const bool in_range = (addr >= koala::board::IOP_MMIO_BASE) && (addr <= koala::board::IOP_MMIO_END);
+
+    return bus->koala && in_range;
+}
 
 Bus* create(logger::Logger* logger) {
     Bus* bus = new Bus();
@@ -60,6 +67,26 @@ void init_fastmem(Bus* bus, int ram_size) {
     for (int i = 0; i < (RAM_MAX_SIZE / 0x2000); i++) {
         bus->fastmem_r_table[i+0x0000] = bus->iop_ram->buf + ((i * 0x2000) & mask);
         bus->fastmem_w_table[i+0x0000] = bus->iop_ram->buf + ((i * 0x2000) & mask);
+    }
+
+    map_ee_window(bus, bus->ee_window);
+}
+
+void map_ee_window(Bus* bus, uint8_t* base) {
+    const uint32_t first = koala::board::IOP_EE_WINDOW_BASE >> 13;
+    const uint32_t count = koala::board::IOP_EE_WINDOW_SIZE >> 13;
+
+    bus->ee_window = base;
+
+    for (uint32_t i = 0; i < count; i++) {
+        void* page = nullptr;
+
+        if (base) {
+            page = base + (i * 0x2000);
+        }
+
+        bus->fastmem_r_table[first + i] = page;
+        bus->fastmem_w_table[first + i] = page;
     }
 }
 
@@ -173,6 +200,10 @@ uint32_t read8(void* udata, uint32_t addr) {
     // WEGA HVX mappings
     MAP_REG_READ_CHK_NS(8, wega::pif3::BASE, wega::pif3::END, wega::pif3, wega_pif3);
 
+    if (is_koala_mmio(bus, addr)) {
+        return koala::board::iop_read8(bus->koala, addr);
+    }
+
     // System 147/148 syscon overlays retail SPEED
     MAP_REG_READ_NS(8, 0x10000000, 0x1000FFFF, speed, speed);
 
@@ -227,6 +258,10 @@ uint32_t read16(void* udata, uint32_t addr) {
 
     // WEGA HVX mappings
     MAP_REG_READ_CHK_NS(16, wega::pif3::BASE, wega::pif3::END, wega::pif3, wega_pif3);
+
+    if (is_koala_mmio(bus, addr)) {
+        return koala::board::iop_read16(bus->koala, addr);
+    }
 
     // PSX DESR
     if (addr == 0x1000480c) return 0xffff;
@@ -293,6 +328,10 @@ uint32_t read32(void* udata, uint32_t addr) {
     // WEGA HVX mappings
     MAP_REG_READ_CHK_NS(32, wega::pif3::BASE, wega::pif3::END, wega::pif3, wega_pif3);
 
+    if (is_koala_mmio(bus, addr)) {
+        return koala::board::iop_read32(bus->koala, addr);
+    }
+
     if (addr == 0x1f801450) return 0;
     if (addr == 0x1f801414) return 1;
     if (addr == 0x1f801560) return 0;
@@ -355,6 +394,12 @@ void write8(void* udata, uint32_t addr, uint32_t data) {
     // WEGA HVX mappings
     MAP_REG_WRITE_CHK_NS(8, wega::pif3::BASE, wega::pif3::END, wega::pif3, wega_pif3);
 
+    if (is_koala_mmio(bus, addr)) {
+        koala::board::iop_write8(bus->koala, addr, data);
+
+        return;
+    }
+
     // System 147/148 syscon overlays retail SPEED
     MAP_REG_WRITE_NS(8, 0x10000000, 0x1000FFFF, speed, speed);
 
@@ -401,6 +446,12 @@ void write16(void* udata, uint32_t addr, uint32_t data) {
 
     // WEGA HVX mappings
     MAP_REG_WRITE_CHK_NS(16, wega::pif3::BASE, wega::pif3::END, wega::pif3, wega_pif3);
+
+    if (is_koala_mmio(bus, addr)) {
+        koala::board::iop_write16(bus->koala, addr, data);
+
+        return;
+    }
 
     // iris_debug(bus, "Bus: Unhandled 16-bit write to physical address 0x{:08x} (0x{:04x})", addr, data);
 }
@@ -449,6 +500,12 @@ void write32(void* udata, uint32_t addr, uint32_t data) {
 
     // WEGA HVX mappings
     MAP_REG_WRITE_CHK_NS(32, wega::pif3::BASE, wega::pif3::END, wega::pif3, wega_pif3);
+
+    if (is_koala_mmio(bus, addr)) {
+        koala::board::iop_write32(bus->koala, addr, data);
+
+        return;
+    }
 
     if (is_ssbus_reg(addr)) {
         bus->ssbus[ssbus_index(addr)] = data;

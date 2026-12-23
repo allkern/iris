@@ -2205,7 +2205,8 @@ const char* g_system_names[] = {
     "Namco System 246",
     "Namco System 256",
     "Namco System Super 256",
-    "Wega HVX"
+    "Wega HVX",
+    "koala.station"
 };
 
 const char* get_system_name(Instance* iris, int system) {
@@ -2231,6 +2232,7 @@ const char* get_current_system_name(Instance* iris) {
         case ps2::NAMCO_SYSTEM_256:
         case ps2::NAMCO_SYSTEM_SUPER_256:
         case ps2::WEGA_HVX:
+        case ps2::KOALA_STATION:
             return g_system_names[iris->settings.system.model];
         default: return "Unknown";
     }

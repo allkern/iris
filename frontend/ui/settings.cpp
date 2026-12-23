@@ -478,7 +478,8 @@ static const char* system_names[] = {
     "Namco System 246",
     "Namco System 256",
     "Namco System Super 256",
-    "WEGA HVX"
+    "WEGA HVX",
+    "Koala.station"
 };
 
 static const char* mechacon_model_names[] = {

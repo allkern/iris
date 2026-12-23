@@ -128,6 +128,10 @@ static bool resolve(int setting, int game, bool enable_tweaks, bool fallback) {
 }
 
 bool resolve_mmu(Instance* iris, const SystemSettings& settings) {
+    if (iris->ps2->detected_system == ps2::KOALA_STATION) {
+        return true;
+    }
+
     return resolve(settings.emulate_mmu, iris->tweaks.emulate_mmu, settings.enable_tweaks, false);
 }
 

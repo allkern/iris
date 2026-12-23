@@ -465,6 +465,10 @@ target_sources(iris PRIVATE
     src/wega/pif3.cpp
     src/wega/nand.cpp
     src/wega/deci2host.cpp
+    src/koala/board.cpp
+    src/koala/axi_uartlite.cpp
+    src/koala/axi_intc.cpp
+    src/koala/axi_iic.cpp
     src/shared/memfs.cpp
     src/kp2/p2io.cpp
     src/kp2/acio.cpp

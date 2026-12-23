@@ -53,6 +53,7 @@ namespace iris::gs { struct Gs; }
 namespace iris::iop::dma { struct Dma; }
 namespace iris::cdvd { struct Cdvd; }
 namespace iris::mtvu { struct Mtvu; }
+namespace iris::koala::board { struct Board; }
 
 namespace iris::ee::bus {
 
@@ -84,7 +85,10 @@ struct Bus {
     dev9::Dev9* dev9;
     speed::Speed* speed;
     modchip::Modchip* modchip;
+
+    // Misc.
     wega::pif3::Pif3* wega_pif3;
+    koala::board::Board* koala;
 
     // 0x2000 bytes per entry, so these cover the first 512 MB
     void* fastmem_r_table[0x10000];

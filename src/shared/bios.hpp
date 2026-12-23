@@ -46,9 +46,8 @@ struct Bios {
 };
 
 Bios* create(logger::Logger* logger);
-bool load(Bios* bios, const char* path);
+bool load(Bios* bios, const char* path, bool require_romdir = true);
 void destroy(Bios* bios);
-
 uint64_t read8(Bios* bios, uint32_t addr);
 uint64_t read16(Bios* bios, uint32_t addr);
 uint64_t read32(Bios* bios, uint32_t addr);

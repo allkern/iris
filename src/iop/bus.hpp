@@ -62,6 +62,8 @@
 #include "wega/pif3.hpp"
 #include "logger.hpp"
 
+namespace iris::koala::board { struct Board; }
+
 namespace iris::iop::bus {
 
 inline constexpr auto FASTMEM_BLKSIZE = 0x2000;
@@ -98,7 +100,12 @@ struct Bus {
     s2x6::acram::Acram* s2x6_acram;
     s2x6::accore::Accore* s2x6_accore;
     s2x6::acuart::Acuart* s2x6_acuart;
+
+    // Misc. hardware
     wega::pif3::Pif3* wega_pif3;
+    koala::board::Board* koala;
+
+    uint8_t* ee_window;
 
     int disable_usb;
 
@@ -118,5 +125,6 @@ void set_usb_disabled(Bus* bus, int disabled);
 int is_usb_disabled(Bus* bus);
 
 void init_fastmem(Bus* bus, int ram_size);
+void map_ee_window(Bus* bus, uint8_t* base);
 
 }

@@ -33,8 +33,15 @@
 #include "iop/cdvd.hpp"
 #include "iop/dma.hpp"
 #include "bus_decl.hpp"
+#include "koala/board.hpp"
 
 namespace iris::ee::bus {
+
+static inline bool is_koala_mmio(Bus* bus, uint32_t addr) {
+    const bool in_range = (addr >= koala::board::EE_MMIO_BASE) && (addr <= koala::board::EE_MMIO_END);
+
+    return bus->koala && in_range;
+}
 
 Bus* create(logger::Logger* logger) {
     Bus* bus = new Bus();
@@ -201,6 +208,10 @@ uint64_t read8(void* udata, uint32_t addr) {
     if (bus->wega_pif3 && addr >= wega::pif3::BASE && addr <= wega::pif3::END)
         return wega::pif3::read8(bus->wega_pif3, addr);
 
+    if (is_koala_mmio(bus, addr)) {
+        return koala::board::ee_read8(bus->koala, addr);
+    }
+
     MAP_REG_READ_NS(8, 0x14000000, 0x1400FFFF, speed, speed);
 
     if ((addr >> 16) == 0x1f80) return 0;
@@ -239,6 +250,10 @@ uint64_t read16(void* udata, uint32_t addr) {
 
     if (bus->wega_pif3 && addr >= wega::pif3::BASE && addr <= wega::pif3::END)
         return wega::pif3::read16(bus->wega_pif3, addr);
+
+    if (is_koala_mmio(bus, addr)) {
+        return koala::board::ee_read16(bus->koala, addr);
+    }
 
     if (bus->wega_pif3 && addr == 0x1f803820)
         return 2;
@@ -337,6 +352,10 @@ uint64_t read32(void* udata, uint32_t addr) {
 
     if (bus->wega_pif3 && addr >= wega::pif3::BASE && addr <= wega::pif3::END)
         return wega::pif3::read32(bus->wega_pif3, addr);
+
+    if (is_koala_mmio(bus, addr)) {
+        return koala::board::ee_read32(bus->koala, addr);
+    }
 
     MAP_REG_READ_NS(32, 0x14000000, 0x1400FFFF, speed, speed);
 
@@ -474,6 +493,12 @@ void write8(void* udata, uint32_t addr, uint64_t data) {
         return;
     }
 
+    if (is_koala_mmio(bus, addr)) {
+        koala::board::ee_write8(bus->koala, addr, data);
+
+        return;
+    }
+
     MAP_REG_WRITE_NS(8, 0x14000000, 0x1400FFFF, speed, speed);
 
     if (addr >= 0x1C000000 && addr < 0x1C000000 + bus->iop_ram->size) {
@@ -517,6 +542,12 @@ void write16(void* udata, uint32_t addr, uint64_t data) {
 
     if (bus->wega_pif3 && addr >= wega::pif3::BASE && addr <= wega::pif3::END) {
         wega::pif3::write16(bus->wega_pif3, addr, data);
+
+        return;
+    }
+
+    if (is_koala_mmio(bus, addr)) {
+        koala::board::ee_write16(bus->koala, addr, data);
 
         return;
     }
@@ -586,6 +617,12 @@ void write32(void* udata, uint32_t addr, uint64_t data) {
 
     if (bus->wega_pif3 && addr >= wega::pif3::BASE && addr <= wega::pif3::END) {
         wega::pif3::write32(bus->wega_pif3, addr, data);
+
+        return;
+    }
+
+    if (is_koala_mmio(bus, addr)) {
+        koala::board::ee_write32(bus->koala, addr, data);
 
         return;
     }
