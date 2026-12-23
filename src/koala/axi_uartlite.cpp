@@ -29,12 +29,16 @@
 
 namespace iris::axi::uartlite {
 
-UARTlite* create(logger::Logger* logger, scheduler::Scheduler* sched) {
+UARTlite* create(logger::Logger* logger, scheduler::Scheduler* sched, intc::Intc* intc, int irq_line, TxHandler tx_handler, void* tx_udata) {
     UARTlite* uartlite = new UARTlite();
 
     reset(uartlite);
 
     uartlite->hw.sched = sched;
+    uartlite->hw.intc = intc;
+    uartlite->hw.irq_line = irq_line;
+    uartlite->hw.tx_handler = tx_handler;
+    uartlite->hw.tx_udata = tx_udata;
 
     uartlite->logger = logger;
     uartlite->logger_id = logger::register_source(logger, "uartlite");
@@ -50,6 +54,8 @@ void reset(UARTlite* uartlite) {
     uartlite->tx_count = 0;
     uartlite->rx_index = 0;
     uartlite->rx_count = 0;
+    uartlite->tx_shift = 0;
+    uartlite->tx_busy = false;
 
     // TX FIFO empty, IRQs disabled
     uartlite->status = UARTLITE_STAT_TXEMPTY;
@@ -102,6 +108,60 @@ static void tx_reset(UARTlite* uartlite) {
     uartlite->tx_count = 0;
 }
 
+static void raise_irq(UARTlite* uartlite) {
+    const bool enabled = (uartlite->status & UARTLITE_STAT_IE) != 0;
+
+    if (!enabled) {
+        return;
+    }
+
+    if (!uartlite->hw.intc) {
+        return;
+    }
+
+    intc::pulse(uartlite->hw.intc, uartlite->hw.irq_line);
+}
+
+static void start_tx(UARTlite* uartlite);
+
+static void tx_event(void* udata, int overshoot) {
+    UARTlite* uartlite = (UARTlite*)udata;
+
+    uartlite->tx_busy = false;
+
+    if (uartlite->hw.tx_handler) {
+        uartlite->hw.tx_handler(uartlite->hw.tx_udata, uartlite->tx_shift);
+    }
+
+    start_tx(uartlite);
+}
+
+static void start_tx(UARTlite* uartlite) {
+    if (uartlite->tx_busy) {
+        return;
+    }
+
+    if (tx_empty(uartlite)) {
+        return;
+    }
+
+    uartlite->tx_shift = tx_pop(uartlite);
+    uartlite->tx_busy = true;
+
+    scheduler::Event event;
+
+    event.callback = tx_event;
+    event.udata = uartlite;
+    event.cycles = UARTLITE_BYTE_CYCLES;
+    event.name = "uartlite tx";
+
+    scheduler::schedule(uartlite->hw.sched, event);
+
+    if (tx_empty(uartlite)) {
+        raise_irq(uartlite);
+    }
+}
+
 static uint8_t read_rx(UARTlite* uartlite) {
     if (rx_empty(uartlite))
         return 0;
@@ -129,14 +189,18 @@ static void write_tx(UARTlite* uartlite, uint8_t data) {
         return;
 
     tx_push(uartlite, data);
+
+    start_tx(uartlite);
 }
 
 static void write_ctrl(UARTlite* uartlite, uint8_t data) {
+    const bool reset_tx = (data & UARTLITE_CTRL_RST_TX) != 0;
+
     if (data & UARTLITE_CTRL_RST_RX) {
         rx_reset(uartlite);
     }
 
-    if (data & UARTLITE_CTRL_RST_TX) {
+    if (reset_tx) {
         tx_reset(uartlite);
     }
 
@@ -144,6 +208,10 @@ static void write_ctrl(UARTlite* uartlite, uint8_t data) {
         uartlite->status |= UARTLITE_STAT_IE;
     } else {
         uartlite->status &= ~UARTLITE_STAT_IE;
+    }
+
+    if (reset_tx && !tx_empty(uartlite)) {
+        raise_irq(uartlite);
     }
 }
 
@@ -174,14 +242,13 @@ void send(UARTlite* uartlite, uint8_t data) {
         return;
     }
 
+    const bool was_empty = rx_empty(uartlite);
+
     rx_push(uartlite, data);
-}
 
-uint8_t recv(UARTlite* uartlite) {
-    if (tx_empty(uartlite))
-        return 0;
-
-    return tx_pop(uartlite);
+    if (was_empty) {
+        raise_irq(uartlite);
+    }
 }
 
 }

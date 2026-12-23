@@ -30,6 +30,8 @@
 #include "scheduler.hpp"
 #include "logger.hpp"
 
+#include "axi_intc.hpp"
+
 #include <queue>
 
 namespace iris::axi::uartlite {
@@ -47,9 +49,19 @@ static constexpr uint32_t UARTLITE_CTRL_RST_TX = 0x01;
 static constexpr uint32_t UARTLITE_CTRL_RST_RX = 0x02;
 static constexpr uint32_t UARTLITE_CTRL_IE = 0x10;
 
+static constexpr int64_t UARTLITE_EE_CLOCK = 294912000;
+static constexpr int64_t UARTLITE_BAUD_RATE = 115200;
+static constexpr int64_t UARTLITE_BYTE_CYCLES = (UARTLITE_EE_CLOCK * 10) / UARTLITE_BAUD_RATE;
+
+typedef void (*TxHandler)(void* udata, uint8_t data);
+
 struct UARTlite {
     struct {
         scheduler::Scheduler* sched;
+        intc::Intc* intc;
+        int irq_line;
+        TxHandler tx_handler;
+        void* tx_udata;
     } hw;
 
     uint8_t tx[16];
@@ -57,17 +69,18 @@ struct UARTlite {
     uint32_t tx_index, tx_count;
     uint32_t rx_index, rx_count;
     uint8_t status;
+    uint8_t tx_shift;
+    bool tx_busy;
 
     logger::Logger* logger = nullptr;
     size_t logger_id = 0;
 };
 
-UARTlite* create(logger::Logger* logger, scheduler::Scheduler* sched);
+UARTlite* create(logger::Logger* logger, scheduler::Scheduler* sched, intc::Intc* intc, int irq_line, TxHandler tx_handler, void* tx_udata);
 void reset(UARTlite* uartlite);
 void destroy(UARTlite* uartlite);
 uint64_t read32(UARTlite* uartlite, uint32_t addr);
 void write32(UARTlite* uartlite, uint32_t addr, uint64_t data);
 void send(UARTlite* uartlite, uint8_t data);
-uint8_t recv(UARTlite* uartlite);
 
 }

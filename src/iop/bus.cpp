@@ -36,9 +36,13 @@
 namespace iris::iop::bus {
 
 static inline bool is_koala_mmio(Bus* bus, uint32_t addr) {
+    if (!bus->koala) {
+        return false;
+    }
+
     const bool in_range = (addr >= koala::board::IOP_MMIO_BASE) && (addr <= koala::board::IOP_MMIO_END);
 
-    return bus->koala && in_range;
+    return in_range;
 }
 
 Bus* create(logger::Logger* logger) {

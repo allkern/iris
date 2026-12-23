@@ -41,6 +41,24 @@ static void cascade_handler(void* udata, bool level) {
     ee::intc::set_level(board->hw.ee_intc, EE_INTC_CASCADE, level);
 }
 
+static void ee_uartlite_tx(void* udata, uint8_t data) {
+    Board* board = (Board*)udata;
+    ee::bus::Bus* bus = board->hw.ee_bus;
+
+    if (bus->kputchar) {
+        bus->kputchar(bus->kputchar_udata, (char)data);
+    }
+}
+
+static void sc_uartlite_tx(void* udata, uint8_t data) {
+    Board* board = (Board*)udata;
+    iop::Iop* iop = board->hw.iop;
+
+    if (iop->kputchar) {
+        iop->kputchar(iop->kputchar_udata, (char)data);
+    }
+}
+
 static void map_ee_window(Board* board) {
     uint8_t* base = nullptr;
 
@@ -71,8 +89,8 @@ Board* create(logger::Logger* logger, scheduler::Scheduler* sched, ee::intc::Int
     // input 0 - UARTlite (edge)
     // input 1 - IIC (level)
     board->intc = axi::intc::create(logger, AXI_INTC_INPUTS, AXI_INTC_EDGE_MASK, cascade_handler, board);
-    board->ee_uartlite = axi::uartlite::create(logger, sched);
-    board->sc_uartlite = axi::uartlite::create(logger, sched);
+    board->ee_uartlite = axi::uartlite::create(logger, sched, board->intc, AXI_INTC_UARTLITE, ee_uartlite_tx, board);
+    board->sc_uartlite = axi::uartlite::create(logger, sched, nullptr, 0, sc_uartlite_tx, board);
     board->iic = axi::iic::create(logger, sched, board->intc, AXI_INTC_IIC);
 
     reset(board);
@@ -141,16 +159,6 @@ static uint64_t widen(uint64_t data, uint32_t addr, int bytes) {
     return (data & mask) << shift;
 }
 
-static void drain_uartlite(axi::uartlite::UARTlite* uartlite, void (*putchar)(void*, char), void* udata) {
-    while (uartlite->tx_count) {
-        char c = (char)axi::uartlite::recv(uartlite);
-
-        if (putchar) {
-            putchar(udata, c);
-        }
-    }
-}
-
 static uint32_t ee_slot(uint32_t addr) {
     return addr & 0xfffff000;
 }
@@ -163,14 +171,6 @@ static uint32_t read_ee_syscon(Board* board, uint32_t addr) {
     }
 
     return 0;
-}
-
-static void write_ee_uartlite(Board* board, uint32_t addr, uint64_t data) {
-    ee::bus::Bus* bus = board->hw.ee_bus;
-
-    axi::uartlite::write32(board->ee_uartlite, addr, data);
-
-    drain_uartlite(board->ee_uartlite, bus->kputchar, bus->kputchar_udata);
 }
 
 uint64_t ee_read32(Board* board, uint32_t addr) {
@@ -202,7 +202,7 @@ uint64_t ee_read16(Board* board, uint32_t addr) {
 
 void ee_write32(Board* board, uint32_t addr, uint64_t data) {
     switch (ee_slot(addr)) {
-        case EE_UARTLITE_BASE: write_ee_uartlite(board, addr, data); return;
+        case EE_UARTLITE_BASE: axi::uartlite::write32(board->ee_uartlite, addr, data); return;
         case EE_INTC_BASE: axi::intc::write32(board->intc, addr, data); return;
         case EE_IIC_BASE: axi::iic::write32(board->iic, addr, data); return;
     }
@@ -270,14 +270,6 @@ static void write_iop_syscon(Board* board, uint32_t addr, uint32_t data) {
     }
 }
 
-static void write_iop_uartlite(Board* board, uint32_t addr, uint32_t data) {
-    iop::Iop* iop = board->hw.iop;
-
-    axi::uartlite::write32(board->sc_uartlite, addr & 0xff, data);
-
-    drain_uartlite(board->sc_uartlite, iop->kputchar, iop->kputchar_udata);
-}
-
 uint32_t iop_read32(Board* board, uint32_t addr) {
     if (is_iop_uartlite(addr)) {
         return axi::uartlite::read32(board->sc_uartlite, addr & 0xff);
@@ -296,7 +288,7 @@ uint32_t iop_read16(Board* board, uint32_t addr) {
 
 void iop_write32(Board* board, uint32_t addr, uint32_t data) {
     if (is_iop_uartlite(addr)) {
-        write_iop_uartlite(board, addr, data);
+        axi::uartlite::write32(board->sc_uartlite, addr & 0xff, data);
 
         return;
     }
