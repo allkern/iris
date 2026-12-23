@@ -882,6 +882,22 @@ int get_screenshot_jpg_quality(Instance* iris) {
     return 90;
 }
 
+static gs::renderer::Image internal_screenshot_image(Instance* iris) {
+    const bool processed = iris->settings.screenshots.shader_processing && iris->vk.output_image.image != iris->vk.image.image;
+
+    if (processed) {
+        return iris->vk.output_image;
+    }
+
+    gs::renderer::Image image = iris->vk.image;
+
+    if (iris->vk.image_scanout_id != 0) {
+        gs::renderer::get_scanout(iris->renderer, iris->vk.image_scanout_id, &image, false);
+    }
+
+    return image;
+}
+
 bool save_screenshot(Instance* iris, std::string path) {
     std::filesystem::path fn(path);
 
@@ -917,23 +933,25 @@ bool save_screenshot(Instance* iris, std::string path) {
     int width = 0, height = 0, offset = 0;
 
     if (iris->settings.screenshots.mode == render::INTERNAL) {
-        gs::renderer::Image* image = iris->settings.screenshots.shader_processing ? &iris->vk.output_image : &iris->vk.image;
+        gs::renderer::Image image = internal_screenshot_image(iris);
 
         ptr = vulkan::read_image(iris,
-            image->image,
-            image->format,
-            image->width,
-            image->height
+            image.image,
+            image.format,
+            image.width,
+            image.height,
+            VK_IMAGE_LAYOUT_READ_ONLY_OPTIMAL
         );
 
-        width = image->width;
-        height = image->height;
+        width = image.width;
+        height = image.height;
     } else {
         ptr = vulkan::read_image(iris,
             iris->vk.main_window_data.Frames[0].Backbuffer,
             iris->vk.main_window_data.SurfaceFormat.format,
             iris->vk.main_window_data.Width,
-            iris->vk.main_window_data.Height
+            iris->vk.main_window_data.Height,
+            VK_IMAGE_LAYOUT_PRESENT_SRC_KHR
         );
 
         width = iris->vk.main_window_data.Width;

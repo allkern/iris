@@ -1263,7 +1263,7 @@ void insert_image_memory_barrier(
     );
 }
 
-void* read_image(Instance* iris, VkImage src_image, VkFormat format, int width, int height) {
+void* read_image(Instance* iris, VkImage src_image, VkFormat format, int width, int height, VkImageLayout layout) {
     if (src_image == VK_NULL_HANDLE) {
         iris_error(&iris->log.vulkan, "Source image is null");
 
@@ -1301,6 +1301,7 @@ void* read_image(Instance* iris, VkImage src_image, VkFormat format, int width, 
 
     // Create the linear tiled destination image to copy to and to read the memory from
     VkImageCreateInfo image_create_info = {};
+    image_create_info.sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO;
     image_create_info.imageType = VK_IMAGE_TYPE_2D;
     image_create_info.format = VK_FORMAT_R8G8B8A8_UNORM;
     image_create_info.extent.width = width;
@@ -1392,11 +1393,11 @@ void* read_image(Instance* iris, VkImage src_image, VkFormat format, int width, 
     insert_image_memory_barrier(
         command_buffer,
         src_image,
-        VK_ACCESS_MEMORY_READ_BIT,
+        VK_ACCESS_MEMORY_WRITE_BIT,
         VK_ACCESS_TRANSFER_READ_BIT,
-        VK_IMAGE_LAYOUT_PRESENT_SRC_KHR,
+        layout,
         VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
-        VK_PIPELINE_STAGE_TRANSFER_BIT,
+        VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,
         VK_PIPELINE_STAGE_TRANSFER_BIT,
         VkImageSubresourceRange{ VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1 }
     );
@@ -1466,9 +1467,9 @@ void* read_image(Instance* iris, VkImage src_image, VkFormat format, int width, 
         VK_ACCESS_TRANSFER_READ_BIT,
         VK_ACCESS_MEMORY_READ_BIT,
         VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
-        VK_IMAGE_LAYOUT_PRESENT_SRC_KHR,
+        layout,
         VK_PIPELINE_STAGE_TRANSFER_BIT,
-        VK_PIPELINE_STAGE_TRANSFER_BIT,
+        VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,
         VkImageSubresourceRange{ VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1 }
     );
 

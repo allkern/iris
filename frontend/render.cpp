@@ -931,11 +931,14 @@ VkClearValue background(Instance* iris) {
 
 bool render_frame(Instance* iris, VkCommandBuffer command_buffer, VkFramebuffer framebuffer) {
     gs::renderer::Image image;
+    uint64_t image_scanout_id = 0;
 
     if (iris->debug.pause) {
         image = iris->vk.image;
+        image_scanout_id = iris->vk.image_scanout_id;
     } else if (iris->scanout_async) {
         image = iris->scanout_image;
+        image_scanout_id = iris->scanout_image_id;
     } else {
         image = gs::renderer::get_frame(iris->renderer);
     }
@@ -945,6 +948,7 @@ bool render_frame(Instance* iris, VkCommandBuffer command_buffer, VkFramebuffer 
                         image.format != iris->vk.image.format;
 
     iris->vk.image = image;
+    iris->vk.image_scanout_id = image_scanout_id;
 
     if (need_rebuild && image.view != VK_NULL_HANDLE) {
         vulkan::wait_idle(iris);

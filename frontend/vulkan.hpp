@@ -106,7 +106,7 @@ void cleanup(Instance* iris);
 Texture upload_texture(Instance* iris, void* pixels, int width, int height, int stride);
 void free_texture(Instance* iris, Texture& tex);
 void free_textures(Instance* iris, std::vector <Texture>& textures);
-void* read_image(Instance* iris, VkImage image, VkFormat format, int width, int height);
+void* read_image(Instance* iris, VkImage image, VkFormat format, int width, int height, VkImageLayout layout);
 void wait_idle(Instance* iris);
 void dump_device_fault(Instance* iris);
 Texture load_texture_from_memory(Instance* iris, const void* data, size_t size);

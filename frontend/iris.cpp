@@ -889,6 +889,8 @@ static void present_due(Instance* iris) {
 
     gs::renderer::get_scanout(iris->renderer, queue[frame_idx], &image, false);
 
+    iris->scanout_image_id = queue[frame_idx];
+
     queue.erase(queue.begin(), queue.begin() + frame_idx + 1);
 
     if (now - iris->present_slot > target / 8) {
@@ -942,6 +944,8 @@ static void begin_scanout(Instance* iris) {
         iris->scanout_async = gs::renderer::get_scanout(iris->renderer, request.id - 1, &iris->scanout_image);
 
         if (iris->scanout_async) {
+            iris->scanout_image_id = request.id - 1;
+
             return;
         }
     }

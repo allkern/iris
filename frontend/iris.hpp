@@ -139,6 +139,7 @@ struct Instance {
         std::array <Vertex, 4> vertices = {};
         std::array <uint16_t, 6> indices = {};
         gs::renderer::Image image = {};
+        uint64_t image_scanout_id = 0;
         gs::renderer::Image output_image = {};
         std::vector <std::string> shader_passes_pending;
         std::vector <shaders::Pass*> shader_passes = {};
@@ -393,6 +394,7 @@ struct Instance {
     bool scanout_async = false;
     uint64_t scanout_id = 0;
     gs::renderer::Image scanout_image = {};
+    uint64_t scanout_image_id = 0;
     bool open = false;
 
     float fsr_sharpness = 0.25f;
