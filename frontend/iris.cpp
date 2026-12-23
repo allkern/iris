@@ -847,6 +847,14 @@ static void wait_until(std::chrono::high_resolution_clock::time_point deadline) 
         SDL_CPUPauseInstruction();
 }
 
+constexpr size_t PRESENT_QUEUE_LIMIT = 8;
+
+static bool scanout_ready(Instance* iris, uint64_t id) {
+    gs::renderer::Image image;
+
+    return gs::renderer::get_scanout(iris->renderer, id, &image, false);
+}
+
 static void present_due(Instance* iris) {
     using namespace std::chrono;
 
@@ -859,15 +867,29 @@ static void present_due(Instance* iris) {
     if (now < iris->present_slot || iris->present_queue.empty())
         return;
 
-    while (iris->present_queue.size() > 2)
-        iris->present_queue.pop_front();
+    std::deque <uint64_t>& queue = iris->present_queue;
+
+    while (queue.size() > PRESENT_QUEUE_LIMIT) {
+        queue.pop_front();
+    }
+
+    size_t ready = 0;
+
+    while (ready < queue.size() && scanout_ready(iris, queue[ready])) {
+        ready++;
+    }
+
+    if (!ready) {
+        return;
+    }
+
+    const size_t frame_idx = ready > 1 ? ready - 2 : 0;
 
     gs::renderer::Image image;
 
-    if (!gs::renderer::get_scanout(iris->renderer, iris->present_queue.front(), &image, false))
-        return;
+    gs::renderer::get_scanout(iris->renderer, queue[frame_idx], &image, false);
 
-    iris->present_queue.pop_front();
+    queue.erase(queue.begin(), queue.begin() + frame_idx + 1);
 
     if (now - iris->present_slot > target / 8) {
         iris->present_slot = now + target;
@@ -884,8 +906,9 @@ static void present_due(Instance* iris) {
 }
 
 static inline void poll_present(Instance* iris, bool paced) {
-    if (paced && (++iris->present_polls & 255) == 0)
+    if (paced && (++iris->present_polls & 0xff) == 0) {
         present_due(iris);
+    }
 }
 
 static void begin_scanout(Instance* iris) {
@@ -902,6 +925,16 @@ static void begin_scanout(Instance* iris) {
 
         if (paced_presentation(iris)) {
             iris->present_queue.push_back(request.id);
+
+            constexpr uint64_t PACED_SCANOUT_LAG = 2;
+
+            // gs thread lagging behind, wait until the scanout from
+            // two frames earlier is done
+            if (request.id > PACED_SCANOUT_LAG) {
+                gs::renderer::Image image;
+
+                gs::renderer::get_scanout(iris->renderer, request.id - PACED_SCANOUT_LAG, &image);
+            }
 
             return;
         }
