@@ -185,6 +185,8 @@ static inline void ee_timers_advance_counter(Timers* timers, Timer* t, int i, ui
             if (t->cmpe) {
                 // iris_debug(timers, "timer {}: compare match counter={:04x} compare={:04x}", i, counter, t->compare);
 
+                t->irqs++;
+
                 ee::intc::irq(timers->hw.intc, ee::intc::TIMER0 + i);
             }
 
@@ -199,6 +201,8 @@ static inline void ee_timers_advance_counter(Timers* timers, Timer* t, int i, ui
 
             if (t->ovfe) {
                 // iris_debug(timers, "timer {}: overflow match counter={:04x} compare={:04x}", i, counter, t->compare);
+
+                t->irqs++;
 
                 ee::intc::irq(timers->hw.intc, ee::intc::TIMER0 + i);
             }
@@ -256,6 +260,36 @@ static inline void ee_timers_sync_timer(Timers* timers, Timer* t, int i) {
     }
 
     ee_timers_advance_counter(timers, t, i, increments);
+}
+
+uint32_t peek_counter(const Timers* timers, int i) {
+    const Timer* t = &timers->timer[i];
+
+    uint64_t elapsed = timers->current_cycle - t->last_sync_cycle;
+
+    const bool is_stopped = !t->cue || t->paused;
+    const bool is_synced = t->clks == 3 || elapsed < t->delta;
+
+    if (is_stopped || is_synced)
+        return t->counter & 0xffff;
+
+    uint64_t increments = 1;
+
+    if (t->delta_reload)
+        increments += (elapsed - t->delta) / t->delta_reload;
+
+    uint32_t compare = t->compare & 0xffff;
+    uint64_t value = t->counter + increments;
+
+    if (!t->zret)
+        return value & 0xffff;
+
+    uint64_t match = t->counter < compare ? compare : 0x10000 + compare;
+
+    if (value < match)
+        return value & 0xffff;
+
+    return (uint32_t)((value - match) % (compare ? compare : 0x10000));
 }
 
 static void ee_timers_irq_event_cb(void* udata, int overshoot) {

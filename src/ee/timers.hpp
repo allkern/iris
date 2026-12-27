@@ -65,6 +65,9 @@ struct Timer {
 
     int gated;
     int paused;
+
+    // Interrupts raised since reset (debug only)
+    uint64_t irqs;
 };
 
 struct Timers {
@@ -92,6 +95,7 @@ Timers* create(logger::Logger* logger, scheduler::Scheduler* sched);
 void connect(Timers* timers, ee::intc::Intc* intc);
 void reset(Timers* timers);
 void destroy(Timers* timers);
+uint32_t peek_counter(const Timers* timers, int t);
 uint64_t read16(Timers* timers, uint32_t addr);
 uint64_t read32(Timers* timers, uint32_t addr);
 void write32(Timers* timers, uint32_t addr, uint64_t data);

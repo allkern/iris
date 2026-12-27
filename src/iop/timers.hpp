@@ -68,6 +68,9 @@ struct Timer {
     uint64_t cycles_until_check;
     uint8_t step;
     uint8_t check_enabled;
+
+    // Interrupts raised since reset (debug only)
+    uint64_t irqs;
 };
 
 struct Timers {
@@ -93,6 +96,7 @@ void reset(Timers* timers);
 void destroy(Timers* timers);
 void tick(Timers* timers);
 void tick_cycles(Timers* timers, uint32_t cycles);
+uint32_t peek_counter(const Timers* timers, int t);
 uint64_t read32(Timers* timers, uint32_t addr);
 void write32(Timers* timers, uint32_t addr, uint64_t data);
 

@@ -200,6 +200,8 @@ static inline uint64_t iop_timer_abs_check_cycle(Timer* t) {
 }
 
 static inline void iop_timer_fire_irq(Timers* timers, Timer* t, int i) {
+    t->irqs++;
+
     intc::irq(timers->hw.intc, timer_get_irq_mask(i));
 
     if (!t->rep_irq) {
@@ -301,6 +303,26 @@ static inline void iop_timer_sync(Timers* timers, Timer* t, int i) {
 
     iop_timer_update_internal_from_delta(t);
     iop_timer_advance_counter(timers, t, i, increments);
+}
+
+uint32_t peek_counter(const Timers* timers, int i) {
+    const Timer* t = &timers->timer[i];
+
+    uint64_t elapsed = timers->current_cycle - t->last_sync_cycle;
+    uint64_t value = (uint64_t)t->counter;
+
+    // Note: tick_cycles syncs every timer on compare/overflow, so we can't
+    //       have gone past either of them here
+    if (elapsed >= t->delta) {
+        uint64_t increments = 1;
+
+        if (t->delta_reload)
+            increments += (elapsed - t->delta) / t->delta_reload;
+
+        value += increments * t->step;
+    }
+
+    return (uint32_t)(value & iop_timer_ovf_limit(i));
 }
 
 static void iop_timers_recompute_next_check(Timers* timers) {

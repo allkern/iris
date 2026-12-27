@@ -88,8 +88,9 @@ void level_bar(float level, float width, const char* overlay, const ImVec4& colo
 
     draw_list->AddRectFilled(min, max, GetColorU32(ImGuiCol_FrameBg), rounding);
 
-    if (level > 0.0f)
+    if (level > 0.0f) {
         draw_list->AddRectFilled(min, ImVec2(min.x + width * level, max.y), GetColorU32(fill), rounding);
+    }
 
     if (marker >= 0.0f) {
         float x = IM_ROUND(min.x + (width - 2.0f) * marker);
@@ -105,8 +106,9 @@ void level_bar(float level, float width, const char* overlay, const ImVec4& colo
 bool begin_fields(const char* id) {
     using namespace ImGui;
 
-    if (!BeginTable(id, 2, ImGuiTableFlags_SizingFixedFit | ImGuiTableFlags_NoSavedSettings))
+    if (!BeginTable(id, 2, ImGuiTableFlags_SizingFixedFit | ImGuiTableFlags_NoSavedSettings)) {
         return false;
+    }
 
     TableSetupColumn("##key", ImGuiTableColumnFlags_WidthFixed);
     TableSetupColumn("##value", ImGuiTableColumnFlags_WidthStretch);
@@ -161,8 +163,9 @@ void table_header(const char* label, const char* tooltip) {
 
     const bool has_tooltip = tooltip && IsItemHovered(ImGuiHoveredFlags_DelayShort);
 
-    if (has_tooltip)
+    if (has_tooltip) {
         SetTooltip("%s", tooltip);
+    }
 }
 
 }
