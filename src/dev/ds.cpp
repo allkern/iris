@@ -95,11 +95,18 @@ static inline void push_axes(sio2::Sio2* sio2, Ds* ds) {
 }
 
 static inline bool is_pressed(Ds* ds, Button button) {
-    return (ds->buttons & (uint32_t)button) == 0;
+    return (ds->buttons & ~ds->held & (uint32_t)button) == 0;
 }
 
 static inline void cmd_read_data(sio2::Sio2* sio2, Ds* ds) {
     iris_debug(ds, "cmd_read_data({:04x})", ds->buttons);
+
+    ds->polls++;
+
+    if (queue::size(sio2->in) - sio2->in->index >= 5) {
+        ds->motor[0] = queue::at(sio2->in, 3);
+        ds->motor[1] = queue::at(sio2->in, 4);
+    }
 
     queue::push(sio2->out, 0xff);
     queue::push(sio2->out, get_model_byte(ds));
@@ -314,6 +321,8 @@ static inline void cmd_set_native_mode(sio2::Sio2* sio2, Ds* ds) {
 void handle_command(sio2::Sio2* sio2, void* udata, int cmd) {
     Ds* ds = (Ds*)udata;
 
+    ds->last_cmd = cmd;
+
     switch (cmd) {
         case 0x40: cmd_set_vref_param(sio2, ds); return;
         case 0x41: cmd_query_masked(sio2, ds); return;
@@ -372,6 +381,10 @@ void reset(void* udata) {
     ds->mode_index = 0;
     ds->mode = 0;
     ds->lock = 0;
+    ds->last_cmd = 0;
+    ds->motor[0] = 0;
+    ds->motor[1] = 0;
+    ds->polls = 0;
 
     ds->vibration[0] = 0xff;
     ds->vibration[1] = 0xff;

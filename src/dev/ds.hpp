@@ -79,6 +79,10 @@ struct Ds {
     int mask[2] = {};
     int lock = 0;
 
+    int last_cmd = 0;
+    uint8_t motor[2] = {};
+    uint64_t polls = 0;
+
     logger::Logger* logger = nullptr;
     size_t logger_id = 0;
 };
