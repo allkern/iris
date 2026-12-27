@@ -345,6 +345,7 @@ target_sources(iris PRIVATE
     frontend/ui/timers.cpp
     frontend/ui/updater.cpp
     frontend/ui/vu_disassembly.cpp
+    frontend/ui/widgets.cpp
     src/arena.cpp
     src/ps2.cpp
     src/ps2_elf.cpp

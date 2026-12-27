@@ -26,7 +26,6 @@
 */
 
 #include <algorithm>
-#include <cstdarg>
 #include <cstring>
 #include <cstdio>
 #include <iterator>
@@ -36,8 +35,11 @@
 #include "res/IconsMaterialSymbols.h"
 #include "ps2.hpp"
 #include "imgui_internal.h"
+#include "widgets.hpp"
 
 namespace iris {
+
+using namespace widgets;
 
 static constexpr int ENVELOPE_HISTORY = 256;
 static constexpr int PHASE_OFF = 4;
@@ -169,40 +171,6 @@ static void select_voice(int c, int voice) {
     std::fill(std::begin(sel->envelope), std::end(sel->envelope), 0.0f);
 }
 
-static void token(const char* text, bool on, const ImVec4& color) {
-    using namespace ImGui;
-
-    if (on) {
-        TextColored(color, "%s", text);
-    } else {
-        TextDisabled("%s", text);
-    }
-}
-
-static float tokens_offset = 0.0f;
-
-static void tokens_begin(Instance* iris) {
-    using namespace ImGui;
-
-    float line_height = GetTextLineHeight();
-
-    PushFont(iris->ui.font_small_code);
-    PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(GetStyle().ItemSpacing.x * 0.75f, GetStyle().ItemSpacing.y));
-
-    tokens_offset = IM_ROUND((line_height - GetTextLineHeight()) * 0.5f);
-
-    GetCurrentWindow()->DC.CurrLineTextBaseOffset += tokens_offset;
-}
-
-static void tokens_end() {
-    using namespace ImGui;
-
-    GetCurrentWindow()->DC.PrevLineTextBaseOffset -= tokens_offset;
-
-    PopStyleVar();
-    PopFont();
-}
-
 static bool icon_toggle(const char* id, const char* icon, bool active, const ImVec4& color, const char* tooltip) {
     using namespace ImGui;
 
@@ -277,96 +245,6 @@ static int voice_bit_grid(const char* id, uint32_t bits, const ImVec4& color) {
         return hovered;
 
     return -1;
-}
-
-static void level_bar(float level, float width, const char* overlay, const ImVec4& color) {
-    using namespace ImGui;
-
-    float height = GetTextLineHeight();
-    float rounding = GetStyle().FrameRounding;
-
-    ImVec2 min = GetCursorScreenPos();
-    ImVec2 max(min.x + width, min.y + height);
-
-    Dummy(ImVec2(width, height));
-
-    ImDrawList* draw_list = GetWindowDrawList();
-
-    ImVec4 fill = color;
-
-    fill.w *= 0.55f;
-
-    draw_list->AddRectFilled(min, max, GetColorU32(ImGuiCol_FrameBg), rounding);
-
-    if (level > 0.0f)
-        draw_list->AddRectFilled(min, ImVec2(min.x + width * level, max.y), GetColorU32(fill), rounding);
-
-    ImVec2 size = CalcTextSize(overlay);
-
-    draw_list->AddText(ImVec2(min.x + (width - size.x) * 0.5f, min.y + (height - size.y) * 0.5f), GetColorU32(ImGuiCol_Text), overlay);
-}
-
-static bool begin_fields(const char* id) {
-    using namespace ImGui;
-
-    if (!BeginTable(id, 2, ImGuiTableFlags_SizingFixedFit | ImGuiTableFlags_NoSavedSettings))
-        return false;
-
-    TableSetupColumn("##key", ImGuiTableColumnFlags_WidthFixed);
-    TableSetupColumn("##value", ImGuiTableColumnFlags_WidthStretch);
-
-    return true;
-}
-
-static void field_label(const char* label) {
-    using namespace ImGui;
-
-    TableNextRow();
-    TableSetColumnIndex(0);
-    TextDisabled("%s", label);
-    TableSetColumnIndex(1);
-}
-
-static void field(Instance* iris, const char* label, const char* fmt, ...) {
-    using namespace ImGui;
-
-    field_label(label);
-
-    va_list args;
-
-    va_start(args, fmt);
-
-    PushFont(iris->ui.font_code);
-    TextV(fmt, args);
-    PopFont();
-
-    va_end(args);
-}
-
-static void field_note(const char* fmt, ...) {
-    using namespace ImGui;
-
-    char buf[128];
-
-    va_list args;
-
-    va_start(args, fmt);
-    vsnprintf(buf, sizeof(buf), fmt, args);
-    va_end(args);
-
-    SameLine();
-    TextDisabled("%s", buf);
-}
-
-static void table_header(const char* label, const char* tooltip) {
-    using namespace ImGui;
-
-    TableHeader(label);
-
-    const bool has_tooltip = tooltip && IsItemHovered(ImGuiHoveredFlags_DelayShort);
-
-    if (has_tooltip)
-        SetTooltip("%s", tooltip);
 }
 
 static void show_voice_table(Instance* iris, spu2::Spu2* spu2, int c, float height) {
