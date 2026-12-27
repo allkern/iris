@@ -199,16 +199,25 @@ static inline uint64_t iop_timer_abs_check_cycle(Timer* t) {
     return t->last_sync_cycle + iop_timer_cycles_until_check(t);
 }
 
-static inline void iop_timer_fire_irq(Timers* timers, Timer* t, int i) {
-    t->irqs++;
+static inline bool iop_timer_handle_irq(Timers* timers, Timer* t, int i) {
+    const bool is_toggle = t->rep_irq && t->levl;
 
-    intc::irq(timers->hw.intc, timer_get_irq_mask(i));
+    if (!t->irq_en && !is_toggle)
+        return false;
 
-    if (!t->rep_irq) {
-        t->irq_en = 0;
-    } else if (t->levl) {
-        t->irq_en = !t->irq_en;
+    if (t->irq_en) {
+        t->irqs++;
+
+        intc::irq(timers->hw.intc, timer_get_irq_mask(i));
     }
+
+    if (is_toggle) {
+        t->irq_en = !t->irq_en;
+    } else if (!t->rep_irq) {
+        t->irq_en = 0;
+    }
+
+    return true;
 }
 
 static inline void iop_timer_advance_counter(Timers* timers, Timer* t, int i, uint64_t increments) {
@@ -236,14 +245,12 @@ static inline void iop_timer_advance_counter(Timers* timers, Timer* t, int i, ui
         if (t->counter >= (int64_t)t->target && prev < t->target) {
             t->cmp_irq_set = 1;
 
-            if (t->cmp_irq && t->irq_en) {
-                iop_timer_fire_irq(timers, t, i);
+            const bool is_handled = t->cmp_irq && iop_timer_handle_irq(timers, t, i);
 
-                if (t->irq_reset) {
-                    t->counter = 0;
-                    t->delta = t->delta_reload;
-                    iop_timer_update_internal_from_delta(t);
-                }
+            if (is_handled && t->irq_reset) {
+                t->counter = 0;
+                t->delta = t->delta_reload;
+                iop_timer_update_internal_from_delta(t);
             }
         }
 
@@ -252,16 +259,10 @@ static inline void iop_timer_advance_counter(Timers* timers, Timer* t, int i, ui
         if ((uint64_t)t->counter > ovf) {
             t->ovf_irq_set = 1;
 
-            if (t->ovf_irq && t->irq_en) {
-                iop_timer_fire_irq(timers, t, i);
+            if (t->ovf_irq)
+                iop_timer_handle_irq(timers, t, i);
 
-                if (t->irq_reset) {
-                    t->counter = 0;
-                    t->delta = t->delta_reload;
-                    iop_timer_update_internal_from_delta(t);
-                }
-            }
-
+            // The counter wraps back to 0 here, regardless of irq_reset
             t->counter -= (int64_t)(ovf + 1);
         }
 

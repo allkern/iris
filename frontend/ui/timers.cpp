@@ -238,26 +238,39 @@ static TimerInfo get_iop_timer(Instance* iris, int i) {
 
     info.rate = (iris->ps2->gs->ee_clock / 16.0) * t->step / std::max(1u, t->delta_reload);
 
-    const bool can_fire = info.state == TIMER_COUNTING && t->irq_en;
-
-    if (can_fire) {
-        const bool is_past_compare = info.counter >= info.compare;
-
-        uint64_t to_overflow = info.range - info.counter;
-        uint64_t to_compare = is_past_compare ? to_overflow + info.compare : info.compare - info.counter;
+    // Counts left until the next compare/overflow event
+    auto get_next_event = [&](uint64_t counter, bool* on_compare) -> uint64_t {
+        const bool is_past_compare = counter >= info.compare;
         const bool can_overflow = !(t->irq_reset && t->cmp_irq) || is_past_compare;
 
+        uint64_t to_overflow = info.range - counter;
+        uint64_t to_compare = is_past_compare ? to_overflow + info.compare : info.compare - counter;
+        uint64_t next = 0;
+
         if (t->cmp_irq && info.compare) {
-            info.irq_counts = to_compare;
-            info.irq_on_compare = true;
+            next = to_compare;
+            *on_compare = true;
         }
 
-        const bool is_overflow_next = t->ovf_irq && can_overflow && (!info.irq_counts || to_overflow < info.irq_counts);
-
-        if (is_overflow_next) {
-            info.irq_counts = to_overflow;
-            info.irq_on_compare = false;
+        if (t->ovf_irq && can_overflow && (!next || to_overflow < next)) {
+            next = to_overflow;
+            *on_compare = false;
         }
+
+        return next;
+    };
+
+    const bool is_toggle = t->rep_irq && t->levl;
+
+    if (info.state == TIMER_COUNTING && (t->irq_en || is_toggle))
+        info.irq_counts = get_next_event(info.counter, &info.irq_on_compare);
+
+    // In toggle mode the next event just sets INTF again if it's clear, the
+    // one after that raises the IRQ
+    if (info.irq_counts && !t->irq_en) {
+        const bool is_reset = !info.irq_on_compare || t->irq_reset;
+
+        info.irq_counts += get_next_event(is_reset ? 0 : info.compare, &info.irq_on_compare);
     }
 
     info.flags[0] = { "GATE", "Gate enable (not emulated)", t->gate_en != 0, imgui::BADGE_AMBER };
