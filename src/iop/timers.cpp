@@ -199,11 +199,8 @@ static inline uint64_t iop_timer_abs_check_cycle(Timer* t) {
     return t->last_sync_cycle + iop_timer_cycles_until_check(t);
 }
 
-static inline bool iop_timer_handle_irq(Timers* timers, Timer* t, int i) {
+static inline void iop_timer_handle_irq(Timers* timers, Timer* t, int i) {
     const bool is_toggle = t->rep_irq && t->levl;
-
-    if (!t->irq_en && !is_toggle)
-        return false;
 
     if (t->irq_en) {
         t->irqs++;
@@ -216,8 +213,6 @@ static inline bool iop_timer_handle_irq(Timers* timers, Timer* t, int i) {
     } else if (!t->rep_irq) {
         t->irq_en = 0;
     }
-
-    return true;
 }
 
 static inline void iop_timer_advance_counter(Timers* timers, Timer* t, int i, uint64_t increments) {
@@ -233,28 +228,32 @@ static inline void iop_timer_advance_counter(Timers* timers, Timer* t, int i, ui
 
             t->counter += (int64_t)(skip * t->step);
             t->cycles_until_check -= skip;
+
             increments -= skip;
 
             if (!increments)
                 break;
         }
 
+        uint64_t ovf = iop_timer_ovf_limit(i);
         uint32_t prev = (uint32_t)t->counter;
+
         t->counter += t->step;
 
         if (t->counter >= (int64_t)t->target && prev < t->target) {
             t->cmp_irq_set = 1;
 
-            const bool is_handled = t->cmp_irq && iop_timer_handle_irq(timers, t, i);
+            if (t->cmp_irq) {
+                iop_timer_handle_irq(timers, t, i);
+            }
 
-            if (is_handled && t->irq_reset) {
+            if (t->irq_reset && (uint64_t)t->counter <= ovf) {
                 t->counter = 0;
                 t->delta = t->delta_reload;
+
                 iop_timer_update_internal_from_delta(t);
             }
         }
-
-        uint64_t ovf = iop_timer_ovf_limit(i);
 
         if ((uint64_t)t->counter > ovf) {
             t->ovf_irq_set = 1;

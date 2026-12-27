@@ -241,7 +241,7 @@ static TimerInfo get_iop_timer(Instance* iris, int i) {
     // Counts left until the next compare/overflow event
     auto get_next_event = [&](uint64_t counter, bool* on_compare) -> uint64_t {
         const bool is_past_compare = counter >= info.compare;
-        const bool can_overflow = !(t->irq_reset && t->cmp_irq) || is_past_compare;
+        const bool can_overflow = !t->irq_reset || is_past_compare || info.compare == info.range - 1;
 
         uint64_t to_overflow = info.range - counter;
         uint64_t to_compare = is_past_compare ? to_overflow + info.compare : info.compare - counter;
@@ -274,7 +274,7 @@ static TimerInfo get_iop_timer(Instance* iris, int i) {
     }
 
     info.flags[0] = { "GATE", "Gate enable (not emulated)", t->gate_en != 0, imgui::BADGE_AMBER };
-    info.flags[1] = { "RST", "Clear the counter on interrupt", t->irq_reset != 0, imgui::BADGE_SKY };
+    info.flags[1] = { "RST", "Clear the counter on compare", t->irq_reset != 0, imgui::BADGE_SKY };
     info.flags[2] = { "CMP", "Compare IRQ enable", t->cmp_irq != 0, imgui::BADGE_BLUE };
     info.flags[3] = { "OVF", "Overflow IRQ enable", t->ovf_irq != 0, imgui::BADGE_VIOLET };
     info.flags[4] = { "REP", "Repeat IRQ", t->rep_irq != 0, imgui::BADGE_PINK };
@@ -581,7 +581,12 @@ static void show_iop_mode_fields(Instance* iris, int i) {
     }
 
     field_label("On compare");
-    Text("%s", t->cmp_irq ? (t->irq_reset ? "Interrupt, clear counter" : "Interrupt") : "Keep counting");
+
+    if (t->cmp_irq) {
+        Text("%s", t->irq_reset ? "Interrupt, clear counter" : "Interrupt");
+    } else {
+        Text("%s", t->irq_reset ? "Clear counter" : "Keep counting");
+    }
 
     field_label("On overflow");
     Text("Wrap%s", t->ovf_irq ? ", interrupt" : "");
