@@ -34,7 +34,7 @@ struct HardwareConfig {
     bool ssaa = false;
     bool upscale_2d = false;
     int color_depth = 0;
-    bool force_progressive = false;
+    bool force_progressive = true;
     bool overscan = false;
     bool crtc_offsets = false;
     bool disable_mipmaps = false;

@@ -373,7 +373,7 @@ bool parse_toml_settings(Instance* iris, bool reset) {
 
     iris->settings.graphics.hardware.upscale_2d = hardware["upscale_2d"].value_or(hardware["super_sampled_quads"].value_or(false));
     iris->settings.graphics.hardware.color_depth = hardware["color_depth"].value_or(0);
-    iris->settings.graphics.hardware.force_progressive = hardware["force_progressive"].value_or(false);
+    iris->settings.graphics.hardware.force_progressive = hardware["force_progressive"].value_or(true);
     iris->settings.graphics.hardware.overscan = hardware["overscan"].value_or(false);
     iris->settings.graphics.hardware.crtc_offsets = hardware["crtc_offsets"].value_or(false);
     iris->settings.graphics.hardware.disable_mipmaps = hardware["disable_mipmaps"].value_or(false);
