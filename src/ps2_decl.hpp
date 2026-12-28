@@ -84,6 +84,7 @@ void set_wega_fs(Ps2* ps2, memfs::Fs* fs);
 void cycle(Ps2* ps2);
 void step_ee(Ps2* ps2);
 void step_iop(Ps2* ps2);
+bool take_power_off(Ps2* ps2);
 void set_timescale(Ps2* ps2, int timescale);
 void destroy(Ps2* ps2);
 void set_system(Ps2* ps2, int system);

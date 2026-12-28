@@ -112,6 +112,8 @@ void reset(Board* board) {
 
     board->ee_held = true;
     board->ee_start_pending = false;
+    board->power_off_pending = false;
+    board->reboot_pending = false;
     board->ee_entry = 0;
     board->ee_arg = 0;
     board->ee_bank = 0;
@@ -141,6 +143,26 @@ bool take_ee_start(Board* board) {
     }
 
     board->ee_start_pending = false;
+
+    return true;
+}
+
+bool take_power_off(Board* board) {
+    if (!board->power_off_pending) {
+        return false;
+    }
+
+    board->power_off_pending = false;
+
+    return true;
+}
+
+bool take_reboot(Board* board) {
+    if (!board->reboot_pending) {
+        return false;
+    }
+
+    board->reboot_pending = false;
 
     return true;
 }
@@ -232,6 +254,14 @@ static bool is_iop_uartlite(uint32_t addr) {
     return (addr & 0xffffff00) == IOP_UARTLITE_BASE;
 }
 
+static bool is_iop_iic(uint32_t addr) {
+    return (addr >= IOP_IIC_BASE) && (addr <= IOP_IIC_END);
+}
+
+static uint32_t iic_offset(uint32_t addr) {
+    return addr - IOP_IIC_BASE;
+}
+
 static uint32_t read_iop_syscon(Board* board, uint32_t addr) {
     switch (addr & 0xff) {
         case 0x00: return board->ee_held ? SYSCON_EE_RESET_HOLD : 0;
@@ -255,6 +285,16 @@ static void write_ee_reset(Board* board, uint32_t data) {
     }
 }
 
+static void write_power(Board* board, uint32_t data) {
+    if (data & SYSCON_POWER_OFF) {
+        board->power_off_pending = true;
+    }
+
+    if (data & SYSCON_POWER_REBOOT) {
+        board->reboot_pending = true;
+    }
+}
+
 static void write_ee_bank(Board* board, uint32_t data) {
     board->ee_bank = data & 3;
 
@@ -267,6 +307,7 @@ static void write_iop_syscon(Board* board, uint32_t addr, uint32_t data) {
         case 0x04: board->ee_entry = data; return;
         case 0x08: board->ee_arg = data; return;
         case 0x0c: write_ee_bank(board, data); return;
+        case 0x14: write_power(board, data); return;
     }
 }
 
@@ -275,14 +316,26 @@ uint32_t iop_read32(Board* board, uint32_t addr) {
         return axi::uartlite::read32(board->sc_uartlite, addr & 0xff);
     }
 
+    if (is_iop_iic(addr)) {
+        return axi::iic::read32(board->iic, iic_offset(addr));
+    }
+
     return read_iop_syscon(board, addr);
 }
 
 uint32_t iop_read8(Board* board, uint32_t addr) {
+    if (is_iop_iic(addr)) {
+        return axi::iic::read8(board->iic, iic_offset(addr));
+    }
+
     return narrow(iop_read32(board, addr & ~3u), addr, 1);
 }
 
 uint32_t iop_read16(Board* board, uint32_t addr) {
+    if (is_iop_iic(addr)) {
+        return axi::iic::read16(board->iic, iic_offset(addr));
+    }
+
     return narrow(iop_read32(board, addr & ~3u), addr, 2);
 }
 
@@ -293,14 +346,32 @@ void iop_write32(Board* board, uint32_t addr, uint32_t data) {
         return;
     }
 
+    if (is_iop_iic(addr)) {
+        axi::iic::write32(board->iic, iic_offset(addr), data);
+
+        return;
+    }
+
     write_iop_syscon(board, addr, data);
 }
 
 void iop_write8(Board* board, uint32_t addr, uint32_t data) {
+    if (is_iop_iic(addr)) {
+        axi::iic::write8(board->iic, iic_offset(addr), data);
+
+        return;
+    }
+
     iop_write32(board, addr & ~3u, widen(data, addr, 1));
 }
 
 void iop_write16(Board* board, uint32_t addr, uint32_t data) {
+    if (is_iop_iic(addr)) {
+        axi::iic::write16(board->iic, iic_offset(addr), data);
+
+        return;
+    }
+
     iop_write32(board, addr & ~3u, widen(data, addr, 2));
 }
 

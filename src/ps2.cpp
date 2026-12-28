@@ -469,6 +469,26 @@ void reset(Ps2* ps2) {
     ps2->ee_cycles = 0;
 }
 
+static void koala_reboot(Ps2* ps2) {
+    if (!ps2->koala) {
+        return;
+    }
+
+    if (!koala::board::take_reboot(ps2->koala)) {
+        return;
+    }
+
+    reset(ps2);
+}
+
+bool take_power_off(Ps2* ps2) {
+    if (!ps2->koala) {
+        return false;
+    }
+
+    return koala::board::take_power_off(ps2->koala);
+}
+
 void cycle(Ps2* ps2) {
     enter_emulation_thread();
 
@@ -536,6 +556,8 @@ void cycle(Ps2* ps2) {
         if (iop::breakpoint_hit(ps2->iop))
             break;
     }
+
+    koala_reboot(ps2);
 }
 
 static bool koala_ee_held(Ps2* ps2) {
@@ -570,6 +592,8 @@ void step_ee(Ps2* ps2) {
 
         ps2->ee_cycles = 0;
     }
+
+    koala_reboot(ps2);
 }
 
 void step_iop(Ps2* ps2) {
@@ -590,6 +614,8 @@ void step_iop(Ps2* ps2) {
     iop::timers::tick(ps2->iop_timers);
 
     ipu::run(ps2->ipu);
+
+    koala_reboot(ps2);
 }
 
 void set_timescale(Ps2* ps2, int timescale) {

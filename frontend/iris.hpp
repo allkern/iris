@@ -384,6 +384,7 @@ struct Instance {
 
     bool fatal_error = false;
     std::string fatal_error_text;
+    bool powered_off = false;
     unsigned int window_width = 960;
     unsigned int window_height = 720;
     unsigned int render_width = 640;

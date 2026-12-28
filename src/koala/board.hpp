@@ -84,6 +84,7 @@
     0x15004000	EE	Boot/config registers
     0x1F805000	SC	Boot/config registers
     0x1F805100	SC	AXI UARTlite (SC)
+    0x1F805200	SC	AXI IIC (same device as EE 0x15002000)
 */
 
 #pragma once
@@ -114,15 +115,19 @@ inline constexpr uint32_t EE_IIC_BASE = 0x15002000;
 inline constexpr uint32_t EE_SYSCON_BASE = 0x15004000;
 
 inline constexpr uint32_t IOP_MMIO_BASE = 0x1f805000;
-inline constexpr uint32_t IOP_MMIO_END = 0x1f8051ff;
+inline constexpr uint32_t IOP_MMIO_END = 0x1f8053ff;
 inline constexpr uint32_t IOP_SYSCON_BASE = 0x1f805000;
 inline constexpr uint32_t IOP_UARTLITE_BASE = 0x1f805100;
+inline constexpr uint32_t IOP_IIC_BASE = 0x1f805200;
+inline constexpr uint32_t IOP_IIC_END = 0x1f8053ff;
 
 inline constexpr uint32_t IOP_EE_WINDOW_BASE = 0x18000000;
 inline constexpr uint32_t IOP_EE_WINDOW_SIZE = 0x4000000;
 
 inline constexpr uint32_t SYSCON_ID = 0x4c414f4b;
 inline constexpr uint32_t SYSCON_EE_RESET_HOLD = 0x01;
+inline constexpr uint32_t SYSCON_POWER_OFF = 0x01;
+inline constexpr uint32_t SYSCON_POWER_REBOOT = 0x02;
 
 inline constexpr int EE_INTC_CASCADE = 15;
 
@@ -147,6 +152,8 @@ struct Board {
 
     bool ee_held;
     bool ee_start_pending;
+    bool power_off_pending;
+    bool reboot_pending;
     uint32_t ee_entry;
     uint32_t ee_arg;
     uint32_t ee_bank;
@@ -161,6 +168,8 @@ void reset(Board* board);
 void destroy(Board* board);
 bool is_ee_held(Board* board);
 bool take_ee_start(Board* board);
+bool take_power_off(Board* board);
+bool take_reboot(Board* board);
 uint64_t ee_read8(Board* board, uint32_t addr);
 uint64_t ee_read16(Board* board, uint32_t addr);
 uint64_t ee_read32(Board* board, uint32_t addr);

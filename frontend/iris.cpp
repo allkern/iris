@@ -249,8 +249,28 @@ static void run_exec_hooks(Instance* iris) {
     ee->bp_skip_pc = ee->pc;
 }
 
+static void handle_power_off(Instance* iris) {
+    if (!ps2::take_power_off(iris->ps2)) {
+        return;
+    }
+
+    iris->debug.pause = true;
+
+    if (iris->headless) {
+        iris->powered_off = true;
+
+        return;
+    }
+
+    ps2::reset(iris->ps2);
+
+    push_info(iris, "System powered off");
+}
+
 static inline void do_cycle(Instance* iris) {
     ps2::cycle(iris->ps2);
+
+    handle_power_off(iris);
 
     run_exec_hooks(iris);
 
@@ -993,6 +1013,10 @@ static void begin_scanout(Instance* iris) {
 }
 
 SDL_AppResult update(Instance* iris) {
+    if (iris->powered_off) {
+        return SDL_APP_SUCCESS;
+    }
+
     if (iris->input.double_click_counter) {
         iris->input.double_click_counter--;
     }
