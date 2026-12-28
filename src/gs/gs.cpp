@@ -418,6 +418,37 @@ double get_field_rate(const Gs* gs) {
     return gs->video_mode == VIDEO_MODE_PAL ? 50.0 : 60000.0 / 1001.0;
 }
 
+const char* get_video_mode_name(const Gs* gs) {
+    static constexpr const char* crt_timings_simple[] = {
+        "VESA", // 640x480 @ 59.940
+        "VESA", // 640x480 @ 72.809
+        "VESA", // 640x480 @ 75.000
+        "VESA", // 640x480 @ 85.008
+        "VESA", // 800x600 @ 56.250
+        "VESA", // 800x600 @ 60.317
+        "VESA", // 800x600 @ 72.188
+        "VESA", // 800x600 @ 75.000
+        "VESA", // 800x600 @ 85.061
+        "VESA", // 1024x768 @ 60.004
+        "VESA", // 1024x768 @ 70.069
+        "VESA", // 1024x768 @ 75.029
+        "VESA", // 1024x768 @ 84.997
+        "VESA", // 1280x1024 @ 63.981
+        "VESA", // 1280x1024 @ 79.976
+        "EDTV", // 480p
+        "HDTV", // 1080i
+        "HDTV", // 720p
+        "EDTV", // 576p
+        "HDTV" // 1080p
+    };
+
+    if (gs->crt_timing >= 0) {
+        return crt_timings_simple[gs->crt_timing];
+    }
+
+    return gs->video_mode == VIDEO_MODE_PAL ? "PAL" : "NTSC";
+}
+
 void soft_reset(Gs* gs) {
     gs->pmode = 0;
     gs->smode1 = 0;

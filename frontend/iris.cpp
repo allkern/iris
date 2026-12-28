@@ -26,6 +26,7 @@
 */
 
 // Standard includes
+#include <cfenv>
 #include <filesystem>
 #include <algorithm>
 #include <cstdlib>
@@ -104,16 +105,60 @@ void update_time(Instance* iris) {
     iris->frames = 0;
 }
 
-void sleep_limiter(Instance* iris) {
-    uint32_t ticks = (1.0f / iris->fps_cap) * 1000.0f;
+static void wait_until(std::chrono::high_resolution_clock::time_point deadline) {
+    using namespace std::chrono;
 
-    std::this_thread::sleep_for(std::chrono::milliseconds(ticks / 2));
+    constexpr int64_t SPIN_MARGIN_NS = 1000000; // 1 ms
 
-    // uint32_t now = SDL_GetTicks();
+    int64_t wait_ns = duration_cast<nanoseconds>(deadline - high_resolution_clock::now()).count();
 
-    // while ((SDL_GetTicks() - now) < ticks) {
-    //     std::this_thread::sleep_for(std::chrono::milliseconds(ticks / 4));
-    // }
+    if (wait_ns > SPIN_MARGIN_NS)
+        SDL_DelayNS((Uint64)(wait_ns - SPIN_MARGIN_NS));
+
+    while (high_resolution_clock::now() < deadline)
+        SDL_CPUPauseInstruction();
+}
+
+static double display_refresh_rate(Instance* iris) {
+    const SDL_DisplayMode* mode = SDL_GetCurrentDisplayMode(SDL_GetDisplayForWindow(iris->window));
+
+    if (!mode) {
+        return 60.0;
+    }
+
+    const bool exact = mode->refresh_rate_numerator > 0 && mode->refresh_rate_denominator > 0;
+
+    if (exact) {
+        return (double)mode->refresh_rate_numerator / (double)mode->refresh_rate_denominator;
+    }
+
+    const bool known = mode->refresh_rate > 0.0f;
+
+    return known ? (double)mode->refresh_rate : 60.0;
+}
+
+static void pause_limiter(Instance* iris) {
+    using namespace std::chrono;
+
+    const bool vsync = iris->settings.graphics.present_mode == render::VSYNC;
+
+    if (vsync) {
+        iris->pause_deadline = {};
+
+        return;
+    }
+
+    const auto target = nanoseconds((int64_t)(1000000000.0 / display_refresh_rate(iris)));
+    const auto now = high_resolution_clock::now();
+    const bool stale = iris->pause_deadline.time_since_epoch().count() == 0 || iris->pause_deadline < now - 2 * target;
+
+    if (stale) {
+        iris->pause_deadline = now;
+    }
+
+    iris->pause_deadline += target;
+
+    wait_until(iris->pause_deadline);
 }
 
 static void sync_breakpoints(Instance* iris) {
@@ -353,6 +398,18 @@ static void draw_pointer_crosshair(Instance* iris) {
     }
 }
 
+static void begin_imgui_frame() {
+    const int rounding = fegetround();
+
+    fesetround(FE_TONEAREST);
+
+    ImGui_ImplVulkan_NewFrame();
+    ImGui_ImplSDL3_NewFrame();
+    ImGui::NewFrame();
+
+    fesetround(rounding);
+}
+
 void update_window(Instance* iris) {
     using namespace ImGui;
 
@@ -360,9 +417,9 @@ void update_window(Instance* iris) {
         mtvu::sync(iris->ps2->mtvu, mtvu::SYNC_FRAME);
     }
 
-    // Limit FPS to 60 only when paused
-    if (iris->debug.pause)
-        sleep_limiter(iris);
+    if (iris->debug.pause) {
+        pause_limiter(iris);
+    }
 
     update_title(iris);
     update_time(iris);
@@ -407,9 +464,7 @@ void update_window(Instance* iris) {
     }
 
     // Start the Dear ImGui frame
-    ImGui_ImplVulkan_NewFrame();
-    ImGui_ImplSDL3_NewFrame();
-    ImGui::NewFrame();
+    begin_imgui_frame();
 
     update_pointer_grab(iris);
     draw_pointer_crosshair(iris);
@@ -779,9 +834,7 @@ bool init(Instance* iris) {
     applets::init(iris);
 
     // Sadly we need to start a frame here to measure menubar height
-    ImGui_ImplVulkan_NewFrame();
-    ImGui_ImplSDL3_NewFrame();
-    ImGui::NewFrame();
+    begin_imgui_frame();
 
     iris->ui.menubar_height = ImGui::GetFrameHeight();
 
@@ -831,20 +884,6 @@ static std::chrono::nanoseconds frame_target(Instance* iris) {
     }
 
     return std::chrono::nanoseconds((int64_t)(1000000000.0 / framerate));
-}
-
-static void wait_until(std::chrono::high_resolution_clock::time_point deadline) {
-    using namespace std::chrono;
-
-    constexpr int64_t SPIN_MARGIN_NS = 1000000; // 1 ms
-
-    int64_t wait_ns = duration_cast<nanoseconds>(deadline - high_resolution_clock::now()).count();
-
-    if (wait_ns > SPIN_MARGIN_NS)
-        SDL_DelayNS((Uint64)(wait_ns - SPIN_MARGIN_NS));
-
-    while (high_resolution_clock::now() < deadline)
-        SDL_CPUPauseInstruction();
 }
 
 constexpr size_t PRESENT_QUEUE_LIMIT = 8;

@@ -1172,8 +1172,8 @@ static void show_spdif_tab(Instance* iris, spu2::Spu2* spu2) {
     if (!begin_fields("##spdif"))
         return;
 
-    const bool is_bitstream = spu2::adma_is_bitstream(spu2);
-    const bool is_hifi = spu2::adma_is_hifi(spu2);
+    const bool bitstream = spu2::adma_is_bitstream(spu2);
+    const bool hifi = spu2::adma_is_hifi(spu2);
 
     field(iris, "OUT", "%04x", spu2->spdif_out);
     SameLine();
@@ -1194,7 +1194,7 @@ static void show_spdif_tab(Instance* iris, spu2::Spu2* spu2) {
     tokens_end();
 
     field_label("ADMA format");
-    Text("%s", is_hifi ? "HiFi PCM" : (is_bitstream ? "Bitstream (CORE0 bypass)" : "PCM"));
+    Text("%s", hifi ? "HiFi PCM" : (bitstream ? "Bitstream (CORE0 bypass)" : "PCM"));
 
     EndTable();
 }

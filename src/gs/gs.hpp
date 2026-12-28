@@ -441,6 +441,7 @@ int get_video_mode(const Gs* gs);
 int get_detected_video_mode(const Gs* gs);
 void handle_set_gs_crt(void* udata, int interlaced, int mode, int ffmd);
 double get_field_rate(const Gs* gs);
+const char* get_video_mode_name(const Gs* gs);
 double get_display_aspect(const Gs* gs);
 void set_fit_display_window(Gs* gs, bool enable);
 bool get_fit_display_window(const Gs* gs);

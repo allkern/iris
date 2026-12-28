@@ -411,8 +411,8 @@ struct Instance {
     unsigned int ticks = 0;
     int capped_present_mode = render::FPS_60;
     bool limit_fps = true;
-    float fps_cap = 60.0f;
     std::chrono::high_resolution_clock::time_point frame_deadline;
+    std::chrono::high_resolution_clock::time_point pause_deadline;
     std::chrono::high_resolution_clock::time_point present_slot;
     std::deque <uint64_t> present_queue;
     uint32_t present_polls = 0;

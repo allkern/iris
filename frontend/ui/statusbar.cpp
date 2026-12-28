@@ -57,6 +57,17 @@ static void show_profiling_status(Instance* iris) {
     Text("Profiling %.1f s", profiling_elapsed_seconds(iris));
 }
 
+static void show_fps(Instance* iris) {
+    using namespace ImGui;
+
+    if (iris->ui.show_library) {
+        return;
+    }
+
+    SeparatorEx(ImGuiSeparatorFlags_Vertical);
+    Text("%.1f fps", GetIO().Framerate);
+}
+
 void show_status_bar(Instance* iris) {
     using namespace ImGui;
 
@@ -95,8 +106,8 @@ void show_status_bar(Instance* iris) {
             Text("%s", renderers[iris->settings.graphics.renderer_backend]);
             SeparatorEx(ImGuiSeparatorFlags_Vertical);
             Text("No image");
-            SeparatorEx(ImGuiSeparatorFlags_Vertical);
-            Text("%.1f fps", GetIO().Framerate);
+
+            show_fps(iris);
 
             show_profiling_status(iris);
 
@@ -112,7 +123,9 @@ void show_status_bar(Instance* iris) {
             SeparatorEx(ImGuiSeparatorFlags_Vertical);
             Text("%s", modes[iris->ps2->gs->smode2 & 3]);
             SeparatorEx(ImGuiSeparatorFlags_Vertical);
-            Text("%.1f fps", GetIO().Framerate);
+            Text("%s", gs::get_video_mode_name(iris->ps2->gs));
+
+            show_fps(iris);
 
             show_profiling_status(iris);
 
