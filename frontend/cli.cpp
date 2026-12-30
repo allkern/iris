@@ -550,8 +550,8 @@ static const Option g_options[] = {
         [](Instance* i, const Value& v) { set(i, i->settings.ui.enable_viewports, v.flag); } },
     { "status-bar", 0, FLAG, nullptr, "Show the status bar",
         [](Instance* i, const Value& v) { set(i, i->ui.show_status_bar, v.flag); } },
-    { "no-decorations", 0, FLAG, nullptr, "Hide the menu bar and status bar, black background",
-        [](Instance* i, const Value& v) { set(i, i->settings.graphics.no_decorations, v.flag); } },
+    { "decorations", 0, FLAG, nullptr, "Show the menu bar and status bar (negative switch is most useful)",
+        [](Instance* i, const Value& v) { set(i, i->settings.graphics.no_decorations, !v.flag); } },
     { "remember-window-size", 0, FLAG, nullptr, "Save the window size when it is resized",
         [](Instance* i, const Value& v) { set(i, i->settings.graphics.remember_window_size, v.flag); } },
     { "overlay", 0, FLAG, nullptr, "Show the performance overlay",
@@ -1004,8 +1004,8 @@ void print_help() {
         "Usage: iris [OPTION]... [FILE]\n"
         "\n"
         "Start Iris, loading FILE if it is given. FILE may be a disc image or an\n"
-        "executable. Options take precedence over the settings file and are never\n"
-        "written back to it, so they only apply to this run.\n"
+        "ELF executable. Options take precedence over the settings file and will not\n"
+        "be written back to the file, so they only apply to this run.\n"
         "\n"
         "Options spelled --[no-]NAME are switches, --no-NAME turns them off.\n"
     );
@@ -1019,8 +1019,9 @@ void print_help() {
 
         std::string syntax = opt.abbrev ? fmt::format("  -{}, --", opt.abbrev) : "      --";
 
-        if (opt.type == FLAG && opt.apply)
+        if (opt.type == FLAG && opt.apply) {
             syntax += "[no-]";
+        }
 
         syntax += opt.name;
 
@@ -1031,8 +1032,9 @@ void print_help() {
 
         std::string help = opt.help;
 
-        if (opt.values)
+        if (opt.values) {
             help += fmt::format(" ({})", enum_list(opt.values));
+        }
 
         print_entry(syntax, help);
     }
@@ -1040,7 +1042,7 @@ void print_help() {
 
 void print_version() {
     fmt::print(
-        "iris (" STR(_IRIS_VERSION) " " STR(_IRIS_OSVERSION) ")\n"
+        "iris (" STR(_IRIS_VERSION) " " STR(_IRIS_OSVERSION) ") - Sony PlayStation 2 emulator\n"
         "Copyright (C) 2026 Allkern/Lisandro Alarcon\n\n"
         "MIT License\n"
         "THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n"
