@@ -459,8 +459,7 @@ static inline void vif_handle_fifo_write(Vif* vif, uint32_t data) {
 
         // iris_info(vif, "vif{}: Received command {:02x}, irq={} raw={:08x} ({})", vif->id, vif->cmd, (vif->cmd & 0x80) != 0, data, vif_get_cmd_name(vif->cmd));
 
-        int mark = vif->cmd == CMD_MARK;
-
+        bool mark = (vif->cmd & 0x7f) == CMD_MARK;
         bool raises_irq = (vif->cmd & 0x80) && !(vif->err & ERR_MII);
 
         if (raises_irq && vif->role != VIF_ROLE_WORKER) {
@@ -468,9 +467,11 @@ static inline void vif_handle_fifo_write(Vif* vif, uint32_t data) {
 
             // iris_debug(vif, "vif{}: Requested IRQ command={:02x}", vif->id, vif->cmd);
 
+            vif->stat |= STAT_INT;
+
             // Note: MARK commands trigger the IRQ but don't stall the VIF.
             if (!mark) {
-                vif->stat |= STAT_VIS | STAT_INT;
+                vif->stat |= STAT_VIS;
                 vif->dreq = 0;
             }
         }
