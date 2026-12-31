@@ -50,6 +50,7 @@
 #include "slirp.hpp"
 #include "profiler.hpp"
 #include "profile_counters.hpp"
+#include "mhsx.hpp"
 
 // SDL3 includes
 #include <SDL3/SDL.h>
@@ -112,11 +113,15 @@ static void wait_until(std::chrono::high_resolution_clock::time_point deadline) 
 
     int64_t wait_ns = duration_cast<nanoseconds>(deadline - high_resolution_clock::now()).count();
 
+    mhsx::begin_idle();
+
     if (wait_ns > SPIN_MARGIN_NS)
         SDL_DelayNS((Uint64)(wait_ns - SPIN_MARGIN_NS));
 
     while (high_resolution_clock::now() < deadline)
         SDL_CPUPauseInstruction();
+
+    mhsx::end_idle();
 }
 
 static double display_refresh_rate(Instance* iris) {
@@ -268,6 +273,8 @@ static void handle_power_off(Instance* iris) {
 }
 
 static inline void do_cycle(Instance* iris) {
+    mhsx::service();
+
     ps2::cycle(iris->ps2);
 
     handle_power_off(iris);
@@ -877,6 +884,8 @@ bool init(Instance* iris) {
         return false;
     }
 
+    mhsx::attach(iris);
+
     return true;
 }
 
@@ -1013,6 +1022,8 @@ static void begin_scanout(Instance* iris) {
 }
 
 SDL_AppResult update(Instance* iris) {
+    mhsx::service();
+
     if (iris->powered_off) {
         return SDL_APP_SUCCESS;
     }
@@ -1021,8 +1032,7 @@ SDL_AppResult update(Instance* iris) {
         iris->input.double_click_counter--;
     }
 
-    if (iris->ui.loading_file_active &&
-        iris->load_ready.exchange(false, std::memory_order_acquire)) {
+    if (iris->ui.loading_file_active && iris->load_ready.exchange(false, std::memory_order_acquire)) {
         emu::finalize_load(iris);
     }
 
@@ -1770,6 +1780,8 @@ double profiling_elapsed_seconds(Instance* iris) {
 void destroy(Instance* iris) {
     if (!iris)
         return;
+
+    mhsx::detach();
 
     if (profiler::is_running()) {
         stop_profiling(iris);

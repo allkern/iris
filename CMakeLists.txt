@@ -309,6 +309,7 @@ target_sources(iris PRIVATE
     frontend/notifications.cpp
     frontend/patches.cpp
     frontend/script.cpp
+    frontend/mhsx.cpp
     frontend/menu.cpp
     frontend/settings.cpp
     frontend/ui/about.cpp
@@ -509,6 +510,7 @@ target_include_directories(iris SYSTEM PRIVATE
     deps/lz4/lib
     deps/stb
     deps/portable-file-dialogs
+    deps/mhsx
     frontend
     src
     res
